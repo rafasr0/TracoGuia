@@ -67,6 +67,11 @@ def excess(p):
             # ou levantar o braço. Em repouso o cotovelo dobra para a frente.
             preferred = v.cross(right, u)
             cone = 92 + 41*max(0., outer) + 25*max(0., -low)
+            # Com o cotovelo à frente e a mão vindo para dentro, o ombro
+            # pode girar para cruzar os braços. A folga não se aplica à
+            # extensão para trás nem a um antebraço virado para fora.
+            inward = max(0., -side * v.dot(v.unit(bend), right))
+            cone = min(150., cone + 26 * max(0., ahead) * inward)
             check(end, "flexão", _angle(w, e), 86)
         else:
             # A perna aberta gira o plano da dobra para fora. O joelho deve

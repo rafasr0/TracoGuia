@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from PyQt5.QtCore import QTimer
-from tracoguia import collision, guides, layers, posture, rig3d, scene3d
+from tracoguia import anatomy, collision, guides, layers, posture, rig3d, scene3d
 from tracoguia.editor import PoseEditor
 from tracoguia.library import Library, PoseLibrary
 from tracoguia.shelf import PoseDialog
@@ -205,6 +205,10 @@ def test(app, shot, log):
         reopened = PoseEditor(layers.lookup(doc)[1]["config"])
         assert reopened.board.points == crossed["points"]
         assert not guard.contacts(reopened.board.points)
+        reopened.mode.setCurrentText("Realista")
+        assert not anatomy.excess(reopened.board.points)
+        reopened.board.select("l_elbow")
+        assert reopened.flip.isHidden()
         reopened.reject()
         doc.close()
         log("PASS transferência de braços cruzados, ajuste sugerido, comparação e aplicação em outro corpo")

@@ -7,7 +7,7 @@ if __package__:
     from .test_rig3d import BONDS, rig3d
 else:
     from test_rig3d import BONDS, rig3d
-from _geometry import collision, locks, proportions
+from _geometry import anatomy, collision, locks, proportions
 
 
 def actor(points=None, **kwargs):
@@ -113,6 +113,7 @@ class ContactTests(unittest.TestCase):
             self.assertIsNotNone(fit)
             self.assertEqual(p, initial)
             self.assertFalse(guard.contacts(fit))
+            self.assertFalse(anatomy.excess(fit), volume)
             self.assertBones(p, fit)
             for key in p:
                 if not key.endswith(("elbow", "wrist", "hand")):
