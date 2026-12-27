@@ -1,14 +1,14 @@
-# Traço Guia 0.12.0
+# Traço Guia 0.12.1
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.12.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.12.1.zip) · [Manual do painel](tracoguia/Manual.html)
 
 ![A mesma pose de aceno em três corpos diferentes](dist/Poses-0.12.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.12.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.12.1.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
 
@@ -39,6 +39,12 @@ Em **Ajustes do corpo**, abra o seletor que começa em **Articulado**.
 Um **anel azul** indica qual articulação chegou ao limite. Leia a dica abaixo do ponto selecionado. A opção **Evitar colisões** funciona de forma independente em Realista e Articulado.
 
 O modo Realista usa aproximações para desenho. Atua ao mover os controles e preserva poses anteriores. Se um joelho ou cotovelo já estiver invertido, selecione a articulação e experimente **Corrigir dobra**. O painel lembra o modo Realista ao aplicar e reabrir o editor na mesma sessão. É possível voltar a Articulado a qualquer momento.
+
+### Apoiar os pés no modo Realista
+
+Em **Apoios**, deixe **Fixar pés ao mover o quadril** marcado e clique em **Pés no chão**. O editor alinha o calcanhar e a frente do pé com o piso. Se faltar alcance, pode aproximar o pé do quadril ou ajustar a altura da bacia. Com a fixação desligada, o botão baixa ou levanta o corpo até o primeiro apoio e permite manter a outra perna no ar.
+
+Se uma pose antiga estiver apoiada só nas pontas dos dedos ou com um pé virado para trás, experimente o botão novamente. Uma trava incompatível ou uma colisão sem solução mantém a pose como estava. **Desfazer** volta ao gesto anterior.
 
 ## Evitar colisões
 

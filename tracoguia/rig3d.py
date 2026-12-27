@@ -278,7 +278,7 @@ def _hand_support(p, sides):
     return fit
 
 
-def _support(p, key, target, offsets=(0., 0.), hands=None):
+def _support(p, key, target, offsets=(0., 0.), hands=None, landings=None):
     """Apoio duplo. Os dois quadris compartilham um único deslocamento vertical."""
     legs = [(chain, _hinge(p, chain), offset) for chain, offset in zip(_LEG_CHAINS, offsets)]
     center = p["pelvis"]
@@ -300,7 +300,12 @@ def _support(p, key, target, offsets=(0., 0.), hands=None):
                 h = _add(center, _spin(_sub(h, center), axis, angle * t))
             changes[hip] = _add(h, (dx, 0, dz))
             for k in (ankle, toe):
-                changes[k] = _add(p[k], (0, offset * t, 0)) if offset else p[k]
+                if landings is not None:
+                    # No apoio realista, calcanhar e frente da sola já foram
+                    # alinhados. Só a altura do tronco pode variar na busca.
+                    changes[k] = landings[k]
+                else:
+                    changes[k] = _add(p[k], (0, offset * t, 0)) if offset else p[k]
             x, gap, z = _sub(changes[ankle], changes[hip])
             # Reserve uma leve flexão para que o joelho não troque de lado
             # na extensão. Uma perna já esticada mantém seu alcance original.

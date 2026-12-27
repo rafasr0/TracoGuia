@@ -3,7 +3,7 @@ from copy import deepcopy
 from math import dist
 from PyQt5.QtCore import QEvent, QPointF, Qt
 from PyQt5.QtGui import QKeyEvent, QTabletEvent
-from tracoguia import anatomy, collision, guides, rig3d
+from tracoguia import anatomy, collision, floor3d, guides, rig3d
 from tracoguia.editor import PoseEditor
 
 
@@ -145,3 +145,44 @@ def test(shot, log):
     assert b.realistic
     editor.reject()
     log("PASS modo Realista com caneta, limite azul, correção de dobra, histórico e colisão opcional")
+
+    # Regressão de Pés no chão após levantar a perna no modo Realista.
+    editor = PoseEditor(guides.default())
+    editor.resize(910, 890)
+    editor.mode.setCurrentText("Realista")
+    editor.supports.click()
+    editor.ensurePolished()
+    editor.grab()
+    b = editor.board
+    start = b.dot("r_ankle")
+    end = start + QPointF(-7, -310)
+    for event, pos in ((QEvent.TabletPress, start), (QEvent.TabletMove, end),
+                       (QEvent.TabletRelease, end)):
+        tablet(b, event, pos)
+    assert b.active == "r_ankle" and b.points["r_foot"][2] < b.points["r_ankle"][2]
+    lifted = deepcopy(b.points)
+    editor.set_camera(62, 7)
+    editor.ground_btn.click()
+    planted = deepcopy(b.points)
+    assert planted["r_foot"][2] > planted["r_ankle"][2]
+    assert planted["l_ankle"] == lifted["l_ankle"] and planted["l_foot"] == lifted["l_foot"]
+    assert not anatomy.excess(planted) and not collision.Guard(b.members(), 0).contacts(planted)
+    assert all(abs(h-b.floor_level) < 1.e-5 for h in floor3d.soles(planted))
+    shot(editor, "pes-no-chao")
+    editor.ground_btn.click()
+    assert b.points == planted
+    editor.undo()
+    assert b.points == lifted
+    editor.redo()
+    assert b.points == planted and b.realistic
+    editor.undo()
+    editor.pin_point.click()
+    previous = len(editor.previous)
+    editor.ground_btn.click()
+    assert b.points == lifted and len(editor.previous) == previous
+    assert "ponto fixo" in editor.help.text()
+    editor.pin_point.click()
+    editor.ground_btn.click()
+    assert b.points == planted
+    editor.reject()
+    log("PASS Pés no chão no modo Realista, elevação com caneta, apoio, trava e histórico")

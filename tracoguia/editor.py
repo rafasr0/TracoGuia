@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (
 )
 
 from . import rig, rig3d, guides, render3d, floor3d, scene3d, measure_ui, proportions
-from . import anatomy, collision, locks
+from . import anatomy, collision, grounding, locks
 from .library import Library, PoseLibrary
 from .shelf import LibraryDialog, PoseDialog
 from .camera import Camera
@@ -1148,8 +1148,12 @@ class PoseEditor(QDialog):
         self.adjust.summary("Realista" if self.board.realistic else
                             "Articulado" if self.board.linked else "Livre")
         self.update_tip()
-        self.ground_btn.setToolTip("Apoia as duas solas no chão, ajustando os joelhos." if pinned and self.board.linked
-                                   else "Move o corpo inteiro até o pé mais baixo tocar o chão.")
+        if self.board.realistic and pinned:
+            self.ground_btn.setToolTip("Assenta as solas e ajusta a direção dos pés e dos joelhos.")
+        else:
+            self.ground_btn.setToolTip("Apoia as duas solas no chão, ajustando os joelhos."
+                                       if pinned and self.board.linked else
+                                       "Move o corpo inteiro até o pé mais baixo tocar o chão.")
 
     def update_tip(self):
         key = self.board.active
@@ -1209,12 +1213,22 @@ class PoseEditor(QDialog):
         self.board.update()
 
     def ground(self):
+        self.finish_gesture()
         points = self.board.points
         x, y, z = points["pelvis"]
         lifted = self.board.models[self.board.index]["y"] != 0
         offsets = tuple(self.board.floor_level - h for h in floor3d.soles(points, self.foot_size()))
         placed = points
-        if self.board.pin_feet and self.board.linked:
+        if self.board.realistic:
+            b = self.board
+            b.set_contact()
+            try:
+                placed = grounding.settle(b.members(), b.index, b.protect)
+            except ValueError as exc:
+                self.help.setText(str(exc))
+                return
+            self.update_tip()
+        elif self.board.pin_feet and self.board.linked:
             if any(abs(d) > 1e-6 for d in offsets):
                 placed = rig3d.plant(points, offsets, self.board.pin_hands)
         elif abs(min(offsets)) > 1e-6:
