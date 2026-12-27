@@ -1,6 +1,6 @@
 # Drawing with Traço Guia
 
-[English home](../README.md) · [Português (Brasil)](../README.pt-BR.md) · [Download v0.17.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.17.0.zip)
+[English home](../README.md) · [Português (Brasil)](../README.pt-BR.md) · [Download v0.18.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.18.0.zip)
 
 The plugin starts in English. To change languages, open **Guides → ⋯** and choose **Português (Brasil)**. To switch back, select **Guias → ⋯ → English**. [See the language menu](language.png). Your files, custom names and saved poses stay unchanged. For a first sketch, start with [installation and a hands-and-knees pose](../README.md#install).
 
@@ -18,6 +18,7 @@ Choose **Edit 3D pose** or **Edit 3D scene**. Use the top bar for starting poses
 | --- | --- |
 | Pose the figure | Left-drag a dot. The selected point turns orange. Pick a hidden point by name in the bottom-left selector. |
 | Change the view | Drag the background or use **Choose view**. Pick **Front**, **Three-quarter**, **Side**, **Back**, **From above** (high) or **From below** (low). |
+| Edit from four angles | Click the four squares beside full screen, or press **Q** with the canvas focused. Repeat to return to one view. |
 | Nudge a point | Use the arrow keys with the editor canvas focused. Hold **Shift** for a larger step. |
 | Move a point forward or back | Open **Tools → Pose → Pose settings → Depth**. Positive values move the point toward the front of the body. Check from the side. |
 | Lock or release a joint | Right-click the dot, click the padlock, or press **F** with the editor canvas focused. A purple square marks a locked point. |
@@ -26,6 +27,16 @@ Choose **Edit 3D pose** or **Edit 3D scene**. Use the top bar for starting poses
 | Use full screen | Press **F11** to toggle full screen. **Esc** returns to the window. |
 
 **Apply pose** or **Apply scene** updates the guide. **Cancel** discards the current editor changes. The editor’s undo history ends when it closes. Save the drawing as a **.kra** file to keep the pose, camera and joint locks editable.
+
+### Quad view
+
+To pose a kick, select the ankle in **Front** and drag it up. In **Side**, drag the same point horizontally to change how far the leg reaches. Use **Top** to check the direction of the foot. All four views edit the same scene. If two dots overlap, choose the joint by name in the bottom bar before dragging.
+
+![The same ankle selected in all four views.](quad.png)
+
+- **Camera** shows the perspective used for the drawing guide. Drag its background to orbit. The other three views stay fixed and use parallel projection.
+- **Front**, **Side** and **Top** let you move along the two visible axes. In a group, drag a body between the dots to position the whole figure. While you drag, the editor simplifies the surfaces and keeps the active figure in front. After release it restores full detail one view at a time.
+- Scroll over any pane to zoom toward the cursor. Middle-drag to pan. You can also left-drag the background of a fixed view. Double-click empty space to fit that view again. These framing controls affect the editor only.
 
 ### Choosing a movement mode
 
@@ -102,15 +113,17 @@ Try duplicating a character, then set **Head** to 140%, **Shoulders** to 85% and
 
 ### Transfer a pose
 
-1. Select the source figure. Open **Tools → Pose → My poses**, name the gesture and choose **Save pose**.
-2. Select the target character. Open **My poses** and preview the gesture from the front, side, back, three-quarter view or current scene camera. If **Adjust arms** appears, toggle it to compare the fit.
-3. Choose **Apply pose**. The character keeps its name, clothes, proportions, placement and facing direction. Check the hands and feet, confirm the editor changes and save the drawing as a **.kra** file.
+1. Select the source figure. Open **Starting pose → My poses** or **Tools → Pose → My poses**. Enter a name and click **Save pose**. The thumbnail beside the name field shows the editor pose being saved, even while you preview a different gesture.
+2. Select a target character and reopen the gallery. Click a thumbnail under **My poses** or try one of the six **Examples**. The left preview isolates the character from the scene camera. Use **Compare** on the right to check the pose from the front, side, back, three-quarter view, above or below. If **Adjust arms** appears, toggle it to compare the fit.
+3. Double-click the thumbnail or choose **Apply pose**. The character keeps its name, clothes, proportions, placement and facing direction. Check the hands and feet, confirm the editor changes and save the drawing as a **.kra** file.
+
+![The gallery compares a kick from the scene camera and the side.](gallery.png)
 
 ![The same waving pose on three figures with different proportions.](poses.png)
 
 A transferred pose uses the target’s limb lengths. Shorter arms may land in a different place. Applying a pose releases hand supports and removes that figure’s table. A conflicting point lock can prevent the transfer.
 
-To back up the libraries, copy `tracoguia/manequins` and `tracoguia/poses` from Krita’s data folder. Hover over the message below the name field to see the path. Deleting a library entry leaves the copies in existing drawings intact.
+To back up the libraries, copy `tracoguia/manequins` and `tracoguia/poses` from Krita’s data folder. Hover over the message at the bottom of the gallery to see the path. The plugin creates PNG thumbnails in `poses/miniaturas` when you save. Opening older entries rebuilds missing thumbnails from the JSON files. Deleting a library entry leaves the copies in existing drawings intact.
 
 ## Group scenes
 
@@ -154,7 +167,7 @@ In **References**, open local images and sample colors. In **Brush**, compare **
 
 ## Development
 
-From the repository root, use Python 3.12 to run the unit tests and build the plugin. The build writes `dist/TracoGuia-0.17.0.zip`.
+From the repository root, use Python 3.12 to run the unit tests and build the plugin. The build writes `dist/TracoGuia-0.18.0.zip`.
 
 ```sh
 python -B -m unittest discover -s tests
@@ -163,5 +176,7 @@ python -B tests/import_zip.py "<Krita installation directory>"
 ```
 
 For the Windows integration tests, create a dedicated `local` directory in the project root. Set `TRACOGUIA_TEST` to the absolute path of that root. Place `tests/tracoguia_prova.py` in `%APPDATA%\kritarunner\pykrita`. From that folder, with Krita’s executables on your PATH, run `kritarunner.com -s tracoguia_prova -f run`. Check `local/runner.log` in the project for the results. The tests use KritaRunner’s profile and write their output under `local`.
+
+Set `TRACOGUIA_BENCHMARK=1` before starting KritaRunner to include optional performance measurements. The `PERF` lines report simulated wrist drags in Realistic mode in a 960 × 714 window. Each sample includes handling the mouse event and capturing the repainted editor canvas. The first movement, subsequent median, mouse release and time to restore full detail are measured separately. Display refresh and physical input latency are outside this test.
 
 After the integration run, use `python -B tests/starter.py --3d` in the repository root to prepare an editable four-figure scene. Other examples include `--apoios` (hands and knees), `--joelhos` (kneeling), `--chute` (kick), `--poses` (one pose on three bodies) and `--mesa` (table support). The script leaves existing examples in place. Drawings and local reference files stay out of the repository.

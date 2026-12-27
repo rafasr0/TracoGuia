@@ -4,7 +4,7 @@
 
 Pose one character or a whole scene in 3D. Find your camera angle, turn the view into a drawing guide, and sketch by hand on a separate layer in Krita.
 
-**[Download ZIP · v0.17.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.17.0.zip)** · [Install](#install) · [Artist’s guide](docs/guide.md)
+**[Download ZIP · v0.18.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.18.0.zip)** · [Install](#install) · [Artist’s guide](docs/guide.md)
 
 ![Four posed figures in the 3D editor on the left and the same scene as a line guide in Krita on the right.](docs/pose-to-guide.png)
 
@@ -12,7 +12,7 @@ Traço Guia works offline and starts in English. Switch to Brazilian Portuguese 
 
 ## Install
 
-1. Download **TracoGuia-0.17.0.zip** using the link above. Keep it zipped. GitHub’s **Code → Download ZIP** contains the entire project and won’t work in the plugin importer.
+1. Download **TracoGuia-0.18.0.zip** using the link above. Keep it zipped. GitHub’s **Code → Download ZIP** contains the entire project and won’t work in the plugin importer.
 2. In Krita, choose **Tools → Scripts → Import Python Plugin from File…** and select the plugin ZIP. Enable Traço Guia when prompted and restart Krita.
 3. Open a document, then choose **Settings → Dockers → Traço Guia**. You can also use **Tools → Scripts → Traço Guia — Open panel**.
 
@@ -30,6 +30,18 @@ If the panel is missing, open **Settings → Configure Krita → Python Plugin M
 **Tools** opens the **Pose**, **Body** and **Scene** tabs. Use them to plant feet, adjust proportions or add another character. Click **Tools** again to get the full drawing area back.
 
 Save as **.kra** to keep the scene editable. Changing the camera updates the guide. Your brush strokes stay where you drew them.
+
+## Check the pose from four angles
+
+Press **Q** with the editor canvas focused, or click the four squares beside full screen. Drag a joint in **Front**, **Side** or **Top** and watch it move in **Camera**. Only the camera view goes onto the guide layer. [Quad view controls](docs/guide.md#quad-view)
+
+![One kick seen from the scene camera, front, side and above, with the same ankle selected in all four views.](docs/quad.png)
+
+## Keep a pose for later
+
+Open **Starting pose → My poses**. **Save pose** creates a thumbnail of the editor pose automatically. Click a thumbnail to see the gesture on your current character, compare another angle, then double-click to apply it. The **Examples** tab has six poses to try. [How pose transfer works](docs/guide.md#transfer-a-pose)
+
+![The pose gallery shows a kick from two angles above a row of six thumbnails.](docs/gallery.png)
 
 ## What would you like to draw?
 

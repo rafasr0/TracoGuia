@@ -236,10 +236,11 @@ def test(shot, log):
     editor.grab()
     b = editor.board
     assert not b.limit_ankles
+    assert editor.presets.findData("fours") == 7
     for strict in (True, False):
         editor.ankle_check.setChecked(strict)
         assert b.limit_ankles == strict
-        for i in range(editor.presets.count() - 1):
+        for i in range(editor.presets.findData("fours")):
             editor.load_pose(i + 1)
             editor.set_camera((-36, 24, 54, -65, 17, -58, 59)[i], 14)
             base = deepcopy(b.points)

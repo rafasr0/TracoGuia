@@ -10,7 +10,7 @@ from uuid import uuid4
 from PyQt5.QtCore import QIODevice, QLockFile, QSaveFile, QStandardPaths
 
 from .i18n import tr
-from . import guides, posture, proportions, rig3d, scene3d
+from . import guides, posture, previews, proportions, rig3d, scene3d
 
 
 _MAX_BYTES = 64 * 1024
@@ -168,6 +168,39 @@ class Library(_Storage):
 
 class PoseLibrary(_Storage):
     directory, key, format_id = "poses", "pose", "tracoguia.pose"
+
+    def _thumbnail_path(self, uid):
+        path = self._path(uid)
+        folder = self.folder / "miniaturas"
+        # Não seguir uma pasta de cache redirecionada para fora da biblioteca.
+        if folder.resolve() == self.folder.resolve() / folder.name:
+            return folder / (path.stem + ".png")
+        return None
+
+    def thumbnail(self, uid, source, record=None):
+        path = self._path(uid)
+        try:
+            if record is None:
+                record = self._read(path)
+            image_path = self._thumbnail_path(uid) if path.is_file() else None
+            return previews.thumbnail(record["gesture"], source, image_path)
+        except (OSError, ValueError, RuntimeError, ArithmeticError):
+            # Uma miniatura ausente não deve invalidar uma pose já salva.
+            return None
+
+    def save(self, name, model):
+        uid = super().save(name, model)
+        self.thumbnail(uid, model)
+        return uid
+
+    def remove(self, uid):
+        super().remove(uid)
+        try:
+            path = self._thumbnail_path(uid)
+            if path is not None and not path.is_symlink():
+                path.unlink(missing_ok=True)
+        except (OSError, RuntimeError):
+            pass
 
     @staticmethod
     def _encode(model, name):

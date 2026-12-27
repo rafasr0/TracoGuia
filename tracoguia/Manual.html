@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Traço Guia 0.17.0</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>Traço Guia 0.18.0</title></head>
 <body>
-<h1><a name="english" id="english"></a>Traço Guia 0.17.0</h1>
+<h1><a name="english" id="english"></a>Traço Guia 0.18.0</h1>
 <p>English · <a href="#pt-br">Português (Brasil)</a></p>
 <p>Open <b>Settings → Dockers → Traço Guia</b> in Krita. The plugin starts in English. In <b>Guides</b>, click <b>⋯</b> and choose <b>Português (Brasil)</b> to switch. Select <b>Guias → ⋯ → English</b> to switch back. Your preference stays in your Krita profile.</p>
 <p>For a first pose, choose <b>Guides → New study → Edit 3D pose</b>. Select <b>Realistic</b> and <b>Starting pose → Hands and knees</b>. Drag the orange chest point down with the left mouse button. The elbows bend while the hands stay planted. Choose <b>Apply pose</b> and sketch on <b>My drawing</b>.</p>
@@ -51,6 +51,10 @@
 </tbody>
 </table>
 <p><strong>Apply pose</strong> or <strong>Apply scene</strong> updates the guide. <strong>Cancel</strong> discards the current editor changes. The editor’s undo history ends when it closes. Save the drawing as a <strong>.kra</strong> file to keep the pose, camera and joint locks editable.</p>
+<h3 id="quad-view">Quad view</h3>
+<p>Click the four squares beside full screen or press <b>Q</b> with the canvas focused. Repeat to return to one view. All four views edit the same scene. For a kick, lift the ankle in <b>Front</b>, extend the leg in <b>Side</b> and check the direction of the foot in <b>Top</b>. If dots overlap, select the joint by name in the bottom bar.</p>
+<p>Drag the background of <b>Camera</b> to orbit. This is the perspective used for the drawing guide. The other views keep their angles. Drag between the dots on a figure in a group to place it along the two visible axes of a fixed view.</p>
+<p>Scroll to zoom. Middle-drag to pan. Double-click empty space to fit that view again. These framing changes stay in the editor. Volumes are simplified during a drag and return to full detail after release.</p>
 <h3 id="choosing-a-movement-mode">Choosing a movement mode</h3>
 <p>Use the movement selector in the top bar, initially labeled <strong>Articulated</strong>.</p>
 <ul>
@@ -115,12 +119,12 @@
 </ol>
 <h3 id="transfer-a-pose">Transfer a pose</h3>
 <ol>
-<li>Select the source figure. Open <strong>Tools → Pose → My poses</strong>, name the gesture and choose <strong>Save pose</strong>.</li>
-<li>Select the target character. Open <strong>My poses</strong> and preview the gesture from the front, side, back, three-quarter view or current scene camera. If <strong>Adjust arms</strong> appears, toggle it to compare the fit.</li>
-<li>Choose <strong>Apply pose</strong>. The character keeps its name, clothes, proportions, placement and facing direction. Check the hands and feet, confirm the editor changes and save the drawing as a <strong>.kra</strong> file.</li>
+<li>Select the source figure. Open <strong>Starting pose → My poses</strong> or <strong>Tools → Pose → My poses</strong>. Name the gesture and choose <strong>Save pose</strong>. The thumbnail beside the name shows the editor pose being saved, even when you preview a different gesture.</li>
+<li>Select the target character. In <strong>My poses</strong>, click a thumbnail or try one of six <strong>Examples</strong>. The left preview shows the character through the scene camera. Use <strong>Compare</strong> for six more angles on the right. If <strong>Adjust arms</strong> appears, toggle it to compare the fit.</li>
+<li>Double-click a thumbnail or choose <strong>Apply pose</strong>. The character keeps its name, clothes, proportions, placement and facing direction. Check the hands and feet, confirm the editor changes and save the drawing as a <strong>.kra</strong> file.</li>
 </ol>
 <p>A transferred pose uses the target’s limb lengths. Shorter arms may land in a different place. Applying a pose releases hand supports and removes that figure’s table. A conflicting point lock can prevent the transfer.</p>
-<p>To back up the libraries, copy <code>tracoguia/manequins</code> and <code>tracoguia/poses</code> from Krita’s data folder. Hover over the message below the name field to see the path. Deleting a library entry leaves the copies in existing drawings intact.</p>
+<p>To back up the libraries, copy <code>tracoguia/manequins</code> and <code>tracoguia/poses</code> from Krita’s data folder. Hover over the message at the bottom of the gallery to see the path. The plugin creates thumbnails in <code>poses/miniaturas</code> on save and rebuilds missing ones from the JSON files when you view them. Deleting a library entry leaves the copies in existing drawings intact.</p>
 <h2 id="group-scenes">Group scenes</h2>
 <p>For a group, try a wide canvas and choose <strong>Guides → Use canvas</strong>. Open <strong>Edit 3D pose</strong> and choose <strong>Tools → + Add</strong>. All figures now share a camera.</p>
 <ol>
@@ -172,7 +176,7 @@
 </ul>
 <hr>
 <div lang="pt-BR">
-<h1><a name="pt-br" id="pt-br"></a>Traço Guia 0.17.0</h1>
+<h1><a name="pt-br" id="pt-br"></a>Traço Guia 0.18.0</h1>
 <p><a href="#english">English</a> · Português (Brasil)</p>
 <p>Abra <b>Settings → Dockers → Traço Guia</b> no Krita. O plugin começa em inglês. Em <b>Guides</b>, clique em <b>⋯</b> e escolha <b>Português (Brasil)</b>. Para voltar, use <b>Guias → ⋯ → English</b>. A mudança é imediata e fica salva no perfil do Krita.</p>
 <p>Com uma guia de corpo inteiro aberta, clique no olho ao lado de <b>Opacidade</b> para mostrar ou ocultar a guia. O menu <b>⋯</b> reúne as opções de idioma, <b>Novo estudo</b> e o comando para guardar uma cópia da pose ou cena em outra camada.</p>
@@ -185,6 +189,10 @@
 <li><b>Corpo</b> reúne os manequins salvos, o tipo de corpo e as proporções.</li>
 <li><b>Cena</b> permite posicionar, duplicar e remover figuras. Abra <b>Câmera e exibição</b> para ajustar a vista, o piso e a visibilidade dos pontos.</li>
 </ul>
+<h3>Quatro vistas</h3>
+<p>Clique nos quatro quadrados ao lado de Tela cheia ou pressione <b>Q</b> com o foco na área do manequim. Repita para voltar à vista única. Para um chute, levante o tornozelo em <b>Frente</b>, ajuste o alcance da perna em <b>Perfil</b> e confira a direção do pé em <b>Topo</b>. Se dois pontos coincidirem, escolha a articulação pelo nome na barra inferior.</p>
+<p>Arraste o fundo da vista <b>Câmera</b> para girar a perspectiva que vai para a guia. Os outros três ângulos ficam fixos. Neles, arraste o corpo de uma figura em grupo entre os pontos para movê-la nos dois eixos visíveis.</p>
+<p>Use a roda para aproximar e o botão do meio para deslocar a vista. Dê dois cliques no fundo para reenquadrar. Esses ajustes ficam só no editor. Durante o arraste os volumes ficam mais simples e ao soltar o mouse os detalhes voltam automaticamente.</p>
 <h3>Quatro apoios</h3>
 <p>Na barra superior, escolha <b>Realista</b> e <b>Pose inicial → Quatro apoios</b>. Puxe o tórax para baixo. As mãos e os joelhos ficam no lugar e os cotovelos dobram.</p>
 <p>Se quiser montar o gesto, comece em <b>Pose inicial → De joelhos</b>.</p>
@@ -211,13 +219,13 @@
 <p>Os lados seguem a vista frontal, mesmo quando você gira a câmera. Marcar uma caixa mantém o pé na posição atual ao mover a bacia. Arrastar o próprio pé redefine o apoio. Para impedir isso, clique com o botão direito no ponto. Cada manequim guarda os seus apoios no KRA.</p>
 <h3>Minhas poses</h3>
 <ol>
-<li>No editor 3D, selecione o manequim que já está na pose desejada. Abra <b>Ferramentas → Pose → Minhas poses</b>, dê um nome e clique em <b>Salvar pose</b>. O gesto fica disponível em todos os desenhos, mesmo que você cancele a edição da cena.</li>
-<li>Escolha o próximo manequim e abra <b>Minhas poses</b>. Selecione o nome do gesto. Use o seletor de vista para ver o resultado de vários ângulos sem girar a câmera da cena.</li>
+<li>Selecione o manequim no editor 3D. Abra <b>Pose inicial → Minhas poses</b> ou <b>Ferramentas → Pose → Minhas poses</b>. Dê um nome e clique em <b>Salvar pose</b>. A imagem ao lado do campo de nome mostra a pose do editor que será salva, mesmo enquanto você compara outros gestos.</li>
+<li>Escolha o próximo manequim e abra <b>Minhas poses</b>. Clique numa miniatura ou experimente uma das seis poses de <b>Exemplos</b>. À esquerda você vê o manequim pela câmera da cena. À direita, use <b>Comparar</b> para escolher entre seis ângulos. Dê dois cliques na miniatura para aplicar.</li>
 <li>Se os braços entrarem no tronco, a prévia pode oferecer <b>Ajustar braços</b>. Desmarque para comparar com o gesto original. Confira mãos e pés, especialmente ao trocar de corpo.</li>
 <li>Clique em <b>Aplicar pose</b>. O personagem mantém corpo, medidas, roupa, posição e giro na cena. Os membros seguem o gesto usando os comprimentos do personagem atual. Se uma trava impedir a troca, solte o ponto em <b>Apoios</b>. A troca retira a mesa e solta os apoios das mãos desse manequim.</li>
 <li>Para voltar, use <b>Desfazer</b>. Para guardar o resultado, confirme a edição e salve em KRA.</li>
 </ol>
-<p>Os arquivos de pose ficam na pasta <b>tracoguia/poses</b> dos dados do Krita. Passe o cursor sobre a mensagem abaixo do nome para ver o caminho. Excluir uma pose da biblioteca preserva as figuras dos desenhos salvos.</p>
+<p>Os arquivos de pose ficam em <b>tracoguia/poses</b> nos dados do Krita. A subpasta <b>miniaturas</b> recebe um PNG automático ao salvar. A galeria refaz imagens ausentes de poses antigas conforme você as visualiza. Passe o cursor sobre a mensagem no rodapé para ver o caminho. Excluir uma pose da biblioteca preserva as figuras dos desenhos salvos.</p>
 <h3>Modo Realista</h3>
 <p>Na barra superior, troque <b>Articulado</b> por <b>Realista</b>. Mova os pulsos para dobrar os braços e os tornozelos para dobrar as pernas. A palma livre acompanha o antebraço e o pé acompanha a canela quando você o levanta. O editor limita as dobras, o giro do tronco, as inclinações e os movimentos das extremidades.</p>
 <p>Um <b>anel azul</b> indica a articulação no limite. Confira a dica na barra inferior. Os limites são aproximados e valem para os movimentos. Ao mudar de modo, a pose atual continua igual. Se já houver uma dobra invertida, selecione o cotovelo ou o joelho e experimente <b>Corrigir dobra</b>. Use <b>Articulado</b> para exagerar o gesto ou <b>Livre (deformar)</b> para esticar os segmentos.</p>

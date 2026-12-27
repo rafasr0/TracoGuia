@@ -1,6 +1,29 @@
 """Catálogo do Traço Guia. As chaves são os textos originais em português."""
 
 ENGLISH = {
+    "Galeria de poses": "Pose gallery",
+    "Pose do editor": "Editor pose",
+    "Exemplos": "Examples",
+    "Chute": "Kick",
+    "Pose salva.": "Pose saved.",
+    "Agachar": "Squat",
+    "Comparar": "Compare",
+    "Salva a pose que está no editor 3D, com uma miniatura automática.":
+        "Save the current 3D editor pose with an automatic thumbnail.",
+    "Pose salva. A miniatura acompanha o gesto na galeria.":
+        "Pose saved with a thumbnail in the gallery.",
+    "Dê um nome à pose do editor e clique em Salvar pose.":
+        "Name the current editor pose and click Save pose.",
+    "Escolha uma pose em Exemplos.": "Choose a pose in Examples.",
+    "Clique para comparar. Clique duas vezes para aplicar.":
+        "Click to compare. Double-click to apply.",
+    "Câmera": "Camera",
+    "Topo": "Top",
+    "Quatro vistas": "Quad view",
+    "Quatro vistas (Q). Arraste em qualquer vista. Use a roda para aproximar e o botão do meio para deslocar.":
+        "Quad view (Q). Drag in any view. Scroll to zoom and middle-drag to pan.",
+    "Roda para zoom. Arraste com o botão do meio. Duplo clique no fundo para reenquadrar.":
+        "Scroll to zoom. Middle-drag to pan. Double-click the background to fit.",
     "Mais opções e idioma": "More options and language",
     "Ferramentas": "Tools",
     "Mostrar ou ocultar Pose, Corpo e Cena.": "Show or hide Pose, Body and Scene.",

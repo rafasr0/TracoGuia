@@ -2,7 +2,7 @@
 from math import cos, hypot, isfinite, radians, sin
 
 from .i18n import tr, variants
-from . import body3d, floor3d, proportions, render3d
+from . import body3d, floor3d, motion, proportions, render3d
 from .camera import Camera, _extent
 from .space3d import FLOOR, Transform
 
@@ -129,7 +129,7 @@ def place_new(models, yaw, scale=100):
 
 class WorldCamera(Camera):
     """Normaliza a cena inteira, nunca cada corpo, antes da perspectiva."""
-    def __init__(self, models, transforms, yaw, pitch, frame):
+    def __init__(self, models, transforms, yaw, pitch, frame, orthographic=False):
         data = []
         for m, transform in zip(models, transforms):
             coords = _extent(tuple((k, tuple(v)) for k, v in m["points"].items()),
@@ -141,7 +141,8 @@ class WorldCamera(Camera):
         # Uma distância segura inclusive com a câmera atrás de figuras afastadas.
         radius = max(hypot(x - 300, y - 420, z) for x, y, z in data)
         self.factor = min(1., 820 / max(1., radius))
-        super().__init__(None, yaw, pitch, frame, extent=data, width=width(models))
+        super().__init__(None, yaw, pitch, frame, extent=data, width=width(models),
+                         orthographic=orthographic)
 
     def project(self, point):
         f = self.factor
@@ -170,28 +171,35 @@ class LocalView:
 
 
 class View:
-    def __init__(self, models, yaw, pitch, frame=None, camera=None):
+    def __init__(self, models, yaw, pitch, frame=None, camera=None, orthographic=False):
         self.floor = FLOOR if width(models) == WIDTH else models[0]["floor_level"]
         transforms = [Transform(m, self.floor) for m in models]
-        self.camera = camera or WorldCamera(models, transforms, yaw, pitch, frame)
+        self.camera = camera or WorldCamera(models, transforms, yaw, pitch, frame, orthographic)
         self.views = [LocalView(self.camera, t) for t in transforms]
 
-    def paint(self, painter, models, shaded, wire, show_floor):
+    def paint(self, painter, models, shaded, wire, show_floor, indices=None, moving=False):
+        views = self.views
+        if indices is not None:
+            models = [models[i] for i in indices]
+            views = [views[i] for i in indices]
         if show_floor:
             shades = []
             radius = 530
-            for m, view in zip(models, self.views):
+            for m, view in zip(models, views):
                 for part, shade in floor3d.shadows(m["points"], self.floor, view.transform):
                     shades.append((part, shade))
                     x, z = shade[:2]
                     radius = max(radius, hypot(x - 300, z) + 260)
             radius = min(radius, 940 / self.camera.factor)
             floor3d.draw_common(painter, self.camera, self.floor, shades, radius)
-        for m, view in zip(models, self.views):
+        for m, view in zip(models, views):
             visible = m.get("show_table", True) if shaded else "table" in m["parts"]
             if "table" in m and visible:
                 floor3d.draw_table(painter, m["points"], view, m["table"], view.transform.local_floor)
-        render3d.draw_scene(painter, models, self.views, shaded=shaded, wire=wire)
+        if moving and shaded and not wire:
+            motion.draw(painter, models, views)
+        else:
+            render3d.draw_scene(painter, models, views, shaded=shaded, wire=wire)
 
 
 def draw(painter, settings, shaded=False):

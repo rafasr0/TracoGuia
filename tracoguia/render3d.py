@@ -17,8 +17,9 @@ def _area(a, b, c):
 
 class Visibility:
     """Agrupa por região os triângulos que podem ocultar uma linha."""
-    def __init__(self):
+    def __init__(self, orthographic=False):
         self.cells = defaultdict(list)
+        self.orthographic = orthographic
 
     def add(self, a, b, c, owner=None, det=None):
         if det is None:
@@ -29,7 +30,10 @@ class Visibility:
         bx, by, bz = b
         cx, cy, cz = c
         # Coordenadas baricêntricas no plano da imagem e profundidade perspectiva.
-        da, db, dc = (1 / max(25., Camera.distance - v) for v in (az, bz, cz))
+        if self.orthographic:
+            da, db, dc = az, bz, cz
+        else:
+            da, db, dc = (1 / max(25., Camera.distance - v) for v in (az, bz, cz))
         tri = (max(az, bz, cz), ax, ay, (cy - ay) / det, (ax - cx) / det,
                (ay - by) / det, (bx - ax) / det, da, db - da, dc - da, owner)
         xmin, xmax = int(min(ax, bx, cx) // _CELL), int(max(ax, bx, cx) // _CELL)
@@ -40,7 +44,7 @@ class Visibility:
 
     def hidden(self, x, y, z, tolerance, ignore=()):
         near = z + tolerance
-        depth = 1 / max(1, Camera.distance - near)
+        depth = near if self.orthographic else 1 / max(1, Camera.distance - near)
         for cap, ax, ay, m, n, p, q, da, db, dc, owner in self.cells.get((int(x // _CELL), int(y // _CELL)), ()):
             if cap <= near or owner in ignore:
                 continue
@@ -252,7 +256,7 @@ def _scene_skeleton(painter, points, camera):
 
 def draw_scene(painter, models, cameras, shaded=False, wire=False):
     """As câmeras locais projetam na mesma prancha e compartilham profundidades."""
-    occlusion, solid = Visibility(), []
+    occlusion, solid = Visibility(cameras[0].camera.orthographic), []
     bodies, clothes, skeletons = [], [], []
     pairs = sorted(zip(models, cameras), key=lambda pair: pair[1].project(pair[0]["points"]["pelvis"])[2])
     for owner, (model, camera) in enumerate(pairs, 1):

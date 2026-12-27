@@ -18,7 +18,8 @@ class Camera:
     distance = 1450.0
 
     def __init__(self, points, yaw=0, pitch=0, frame=None, table=None, floor=None,
-                 extent=None, width=600):
+                 extent=None, width=600, orthographic=False):
+        self.orthographic = orthographic
         a, b = radians(yaw), radians(pitch)
         self.ca, self.sa = cos(a), sin(a)
         self.cb, self.sb = cos(b), sin(b)
@@ -38,6 +39,10 @@ class Camera:
         hx, hy = (width / 2 - 15) / self.scale, 403 / self.scale
         self.ox = max(right - 300 - hx, min(left - 300 + hx, ox))
         self.oy = max(base - 420 - hy, min(top - 420 + hy, oy))
+        self.bounds = (300 + (left - 300 - self.ox) * self.scale,
+                       420 + (top - 420 - self.oy) * self.scale,
+                       300 + (right - 300 - self.ox) * self.scale,
+                       420 + (base - 420 - self.oy) * self.scale)
 
     ox = oy = 0.0
 
@@ -50,13 +55,13 @@ class Camera:
         y -= 420
         forward = x * self.sa + z * self.ca
         depth = forward * self.cb - y * self.sb
-        s = self.distance / max(25.0, self.distance - depth)
+        s = 1. if self.orthographic else self.distance / max(25.0, self.distance - depth)
         u = (x * self.ca - z * self.sa) * s
         v = (y * self.cb + forward * self.sb) * s
         return 300 + self.scale * (u - self.ox), 420 + self.scale * (v - self.oy), depth
 
     def unproject(self, x, y, depth):
-        s = (self.distance - depth) / self.distance
+        s = 1. if self.orthographic else (self.distance - depth) / self.distance
         u = ((x - 300) / self.scale + self.ox) * s
         v = ((y - 420) / self.scale + self.oy) * s
         fwd = v * self.sb + depth * self.cb

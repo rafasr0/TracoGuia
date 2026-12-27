@@ -69,6 +69,8 @@ def test(app, shot, log):
         name = "Aceno de boas-vindas"
 
         def save(pane):
+            assert pane.collections.currentIndex() == 1 and pane.entries.count() == 6
+            pane.collections.setCurrentIndex(0)
             assert not pane.apply_btn.isEnabled() and not pane.entries.count()
             pane.name_box.setText(name)
             pane.save_btn.click()

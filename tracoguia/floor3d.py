@@ -129,7 +129,17 @@ def draw(painter, points, camera, level):
     draw_common(painter, camera, level, shadows(points, level))
 
 
-def draw_common(painter, camera, level, shades, radius=_RADIUS):
+def draw_common(painter, camera, level, shades, radius=_RADIUS, shadows_only=False):
+    if camera.orthographic and abs(camera.sb) < 1e-8:
+        # Visto de frente ou de perfil, o chão se reduz à linha de apoio.
+        if shadows_only:
+            return
+        y = camera.project((300, level, 0))[1]
+        painter.save()
+        painter.setPen(QPen(QColor(112, 116, 119, 105), 1.))
+        painter.drawLine(QPointF(-3000, y), QPointF(3600, y))
+        painter.restore()
+        return
     plane = _plane(camera, level)
     if plane is None:
         return
@@ -137,9 +147,11 @@ def draw_common(painter, camera, level, shades, radius=_RADIUS):
     slope = abs(camera.sb + (level - 420) * getattr(camera, "factor", 1.) / camera.distance)
     painter.save()
     try:
-        _grid(painter, plane, min(1, slope / .12), radius)
+        if not shadows_only:
+            _grid(painter, plane, min(1, slope / .12), radius)
         painter.setWorldTransform(plane, True)
-        _soft(painter, 300, 0, radius, radius, 119, 39)
+        if not shadows_only:
+            _soft(painter, 300, 0, radius, radius, 119, 39)
         for _, shade in shades:
             _soft(painter, *shade)
     finally:

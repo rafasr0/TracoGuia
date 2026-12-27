@@ -3,7 +3,7 @@ from copy import deepcopy
 from math import cos, dist, hypot, radians
 from time import monotonic
 
-from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen
 from PyQt5.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel,
@@ -13,10 +13,11 @@ from PyQt5.QtWidgets import (
 from .i18n import tr, variants
 from .controls import ToolButton
 from . import rig, rig3d, guides, render3d, floor3d, scene3d, measure_ui, proportions
-from . import anatomy, collision, grounding, locks
+from . import anatomy, collision, grounding, locks, motion
 from .library import Library, PoseLibrary
 from .shelf import LibraryDialog, PoseDialog
 from .camera import Camera
+from .quad import QuadViews, paint_cached
 from .sections import Section, primary, tabs
 
 
@@ -77,6 +78,12 @@ class Board(QWidget):
                        [scene3d.model(dict(settings, points=self.points, floor_level=self.floor_level))])
         self.index = scene["active"] if scene else 0
         self.view = self.placing = None
+        self.group_frame = None
+        self.quad = self.panning = None
+        self.pane = 0
+        self.refine_timer = QTimer(self)
+        self.refine_timer.setSingleShot(True)
+        self.refine_timer.timeout.connect(self._refine_pane)
         self.setMouseTracking(True)
         self.setContextMenuPolicy(Qt.PreventContextMenu)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -121,6 +128,13 @@ class Board(QWidget):
             self.update()
 
     def load_members(self, models, index):
+        if self.quad and self.members() != models:
+            if len(models) != len(self.models):
+                self.quad.fit()
+            else:
+                self.quad.unfreeze()
+            if len(models) > 1:
+                self.defer_detail()
         self._foot_axes.clear()
         self._path = None
         self.set_contact()
@@ -135,6 +149,9 @@ class Board(QWidget):
         self.update()
 
     def change_position(self, **fields):
+        if self.quad and self.placing is None:
+            self.quad.fit()
+            self.defer_detail()
         hit = None
         if (self.linked and self.protect and len(self.models) > 1
                 and fields.keys() <= scene3d.LIMITS.keys()):
@@ -156,16 +173,20 @@ class Board(QWidget):
         """Seleciona também entre as alças, inclusive em poses de perfil."""
         if len(self.models) == 1 or not self.handles:
             return None
-        self.camera()
-        k, ox, oy = self.transform()
+        pane = self.pane_at(at)
+        if pane is None:
+            return None
+        self.camera(pane)
+        viewset = self.quad.view(self, pane) if self.quad else self.view
+        k, ox, oy = self.transform(pane)
         pos = ((at.x() - ox) / k, (at.y() - oy) / k)
         bones = [("head", "neck", 40), ("neck", "waist", 52), ("waist", "pelvis", 57),
                  ("l_shoulder", "r_shoulder", 24), ("l_hip", "r_hip", 26)]
         for chain in rig3d._CHAINS:
             bones.extend((a, b, 22) for a, b in zip(chain, chain[1:]))
         hits = []
-        cam = self.view.camera
-        for i, (m, view) in enumerate(zip(self.members(), self.view.views)):
+        cam = viewset.camera
+        for i, (m, view) in enumerate(zip(self.members(), viewset.views)):
             dots = {joint: view.project(v) for joint, v in m["points"].items()}
             sizes = m.get("proportions", {})
             for one, two, radius in bones:
@@ -179,8 +200,9 @@ class Board(QWidget):
                     radius *= sizes.get("chest" if one == "neck" else one, 100) / 100
                 elif one.endswith(("shoulder", "elbow", "hip", "knee")):
                     radius *= sizes.get("arm_width" if one.endswith(("shoulder", "elbow")) else "leg_width", 100) / 100
-                width = (radius * view.transform.scale * cam.scale * cam.factor
-                         * cam.distance / max(25, cam.distance - depth))
+                width = radius * view.transform.scale * cam.scale * cam.factor
+                if not cam.orthographic:
+                    width *= cam.distance / max(25, cam.distance - depth)
                 if d2 < max(7/k, width)**2:
                     hits.append((depth, -d2, i))
         return max(hits)[2] if hits else None
@@ -188,12 +210,40 @@ class Board(QWidget):
     def sizeHint(self):
         return QSize(500, 690)
 
-    def transform(self):
+    def pane_at(self, at):
+        return self.quad.at(self, at) if self.quad else 0
+
+    def defer_detail(self, panes=range(4)):
+        # Devolva o controle ao mouse entre vistas de uma cena mais pesada.
+        if self.quad and not self.wire:
+            self.quad.pending.update(panes)
+            self.refine_timer.start(55)
+
+    def _refine_pane(self):
+        if not self.quad or not self.quad.pending or not self._idle():
+            return
+        pending = self.quad.pending
+        pane = self.pane if self.pane in pending else min(pending)
+        pending.remove(pane)
+        self.update(self.quad.rect(self, pane).toAlignedRect())
+        if pending:
+            self.refine_timer.start(16)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.quad and len(self.models) > 1:
+            self.defer_detail()
+
+    def transform(self, pane=0):
+        if self.quad:
+            return self.quad.transform(self, pane)
         width = scene3d.width(self.models)
         k = min((self.width() - 28) / width, (self.height() - 28) / rig.HEIGHT)
         return k, (self.width() - rig.WIDTH * k) / 2, (self.height() - rig.HEIGHT * k) / 2
 
-    def camera(self):
+    def camera(self, pane=0):
+        if self.quad:
+            return self.quad.view(self, pane).views[self.index]
         if self.anchor is not None:
             return self.anchor[2]
         if scene3d.needs_scene(self.models):
@@ -211,85 +261,126 @@ class Board(QWidget):
             self._key = key
         return self._camera
 
-    def dot(self, key, camera=None):
-        k, ox, oy = self.transform()
-        x, y, _ = (camera or self.camera()).project(self.points[key])
+    def dot(self, key, camera=None, pane=0):
+        k, ox, oy = self.transform(pane)
+        x, y, _ = (camera or self.camera(pane)).project(self.points[key])
         return QPointF(ox + x * k, oy + y * k)
 
     def paintEvent(self, event):
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.Antialiasing)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor("#fcfbf7"))
-            p.drawRoundedRect(self.rect(), 7, 7)
-            k, ox, oy = self.transform()
-            p.save()
-            p.translate(ox, oy)
-            p.scale(k, k)
-            p.setPen(QPen(QColor("#edece7"), 1 / k, Qt.DotLine))
-            p.drawLine(300, 0, 300, 840)
-            p.drawLine(0, 420, 600, 420)
-            camera = self.camera()
-            if self.view is not None:
-                self.view.paint(p, self.members(), True, self.wire, self.show_floor)
+            if self.quad is None:
+                self._paint_pane(p, 0, QRectF(self.rect()))
             else:
-                if self.show_floor:
-                    floor3d.draw(p, self.points, camera, self.floor_level)
-                if self.table is not None and self.show_table:
-                    floor3d.draw_table(p, self.points, camera, self.table, self.floor_level)
-                if self.wire:
-                    guides.skeleton(p, {name: camera.project(xyz)[:2] for name, xyz in self.points.items()})
-                else:
-                    config = dict(self.models[self.index], points=self.points, parts=guides.BODY,
-                                  yaw=self.yaw, pitch=self.pitch)
-                    render3d.draw(p, config, camera, shaded=True)
-            p.restore()
-            if not self.handles:
-                return
-            if self.contact_point is not None:
-                x, y, _ = camera.project(self.contact_point)
-                at = QPointF(ox + k*x, oy + k*y)
-                limit = isinstance(self.contact, anatomy.Limit)
-                radius = 16. if limit else 9.
-                p.setPen(QPen(QColor("#23629c" if limit else "#ad431a"), 2))
-                p.setBrush(QColor(60, 155, 245, 60) if limit else QColor(255, 170, 50, 100))
-                p.drawEllipse(at, radius, radius)
-                p.setPen(QPen(QColor("#fff7e2"), 1.5))
-                p.drawEllipse(at, radius-2.5, radius-2.5)
-            for key in sorted(self.points, key=lambda name: (name == self.active, camera.project(self.points[name])[2])):
-                at = self.dot(key, camera)
-                marked = (key.endswith("_wrist") and key[:2] in self.pin_hands
-                          or key.endswith("_ankle") and self.pin_feet == (key[:2],))
-                if self.linked and marked:
-                    p.setPen(QPen(QColor("#17675f"), 1.6))
-                    p.setBrush(QColor(26, 152, 125, 45))
-                    p.drawEllipse(at, 10.5, 10.5)
-                if key in self.pins:
-                    p.setPen(QPen(QColor("#59398a"), 3 if key == self.active else 2))
-                    p.setBrush(QColor("#efe6fc"))
-                    radius = 12 if key == self.active else 11
-                    p.drawRoundedRect(QRectF(at.x()-radius, at.y()-radius, 2*radius, 2*radius), 5, 5)
-                    if key != self.active:
-                        p.setBrush(QColor("#69449a"))
-                        p.drawEllipse(at, 4, 4)
+                for pane in range(4):
+                    rect = self.quad.rect(self, pane)
+                    if not rect.intersects(QRectF(event.rect())):
                         continue
-                if key == self.active:
-                    if key not in self.pins:
-                        p.setPen(Qt.NoPen)
-                        p.setBrush(QColor(205, 91, 39, 45))
-                        p.drawEllipse(at, 14, 14)
-                    p.setBrush(QColor("#b24c22"))
-                    p.setPen(QPen(QColor("#ffffff"), 2))
-                    p.drawEllipse(at, 8.5, 8.5)
-                else:
-                    main = key in ("pelvis", "head", "chest", "l_wrist", "r_wrist", "l_ankle", "r_ankle")
-                    p.setPen(QPen(QColor(23, 103, 95, 255 if main else 175), 2 if main else 1.5))
-                    p.setBrush(QColor("#f6fffe"))
-                    radius = 5.3 if main else 3.9
-                    p.drawEllipse(at, radius, radius)
+                    p.save()
+                    try:
+                        p.setClipRect(rect)
+                        self._paint_pane(p, pane, rect)
+                        self.quad.caption(p, rect, pane, pane == self.pane)
+                    finally:
+                        p.restore()
         finally:
             p.end()
+
+    def _paint_pane(self, p, pane, rect):
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#fcfbf7"))
+        p.drawRoundedRect(rect, 7, 7)
+        k, ox, oy = self.transform(pane)
+        camera = self.camera(pane)
+        if self.quad:
+            self.quad.paint(p, self, pane, rect, (k, ox, oy))
+        else:
+            self._paint_scene(p, camera, k, ox, oy)
+        if self.handles:
+            self._paint_handles(p, camera, k, ox, oy)
+
+    def _paint_scene(self, p, camera, k, ox, oy):
+        p.save()
+        p.translate(ox, oy)
+        p.scale(k, k)
+        p.setPen(QPen(QColor("#edece7"), 1 / k, Qt.DotLine))
+        p.drawLine(300, 0, 300, 840)
+        p.drawLine(0, 420, 600, 420)
+        if self.view is not None and len(self.models) > 1 and self.figure_moving():
+            p.restore()
+            self.group_frame = paint_cached(p, self, self.view, QRectF(self.rect()),
+                                            (k, ox, oy), True, self.group_frame)
+            return
+        moving = self.figure_moving() or self.rotating is not None
+        if self.view is not None:
+            self.view.paint(p, self.members(), True, self.wire, self.show_floor, moving=moving)
+        else:
+            if self.show_floor:
+                floor3d.draw(p, self.points, camera, self.floor_level)
+            if self.table is not None and self.show_table:
+                floor3d.draw_table(p, self.points, camera, self.table, self.floor_level)
+            if self.wire:
+                guides.skeleton(p, {name: camera.project(xyz)[:2] for name, xyz in self.points.items()})
+            elif moving:
+                motion.draw(p, self.members(), [camera])
+            else:
+                config = dict(self.models[self.index], points=self.points, parts=guides.BODY,
+                              yaw=self.yaw, pitch=self.pitch)
+                render3d.draw(p, config, camera, shaded=True)
+        p.restore()
+
+    def _paint_handles(self, p, camera, k, ox, oy):
+        if self.contact_point is not None:
+            x, y, _ = camera.project(self.contact_point)
+            at = QPointF(ox + k*x, oy + k*y)
+            limit = isinstance(self.contact, anatomy.Limit)
+            radius = 16. if limit else 9.
+            p.setPen(QPen(QColor("#23629c" if limit else "#ad431a"), 2))
+            p.setBrush(QColor(60, 155, 245, 60) if limit else QColor(255, 170, 50, 100))
+            p.drawEllipse(at, radius, radius)
+            p.setPen(QPen(QColor("#fff7e2"), 1.5))
+            p.drawEllipse(at, radius-2.5, radius-2.5)
+        projected = {key: camera.project(xyz) for key, xyz in self.points.items()}
+        for key in sorted(projected, key=lambda name: (name == self.active, projected[name][2])):
+            x, y, _ = projected[key]
+            p.save()
+            p.translate(ox + k*x, oy + k*y)
+            if self.quad:
+                size = max(.64, min(1., k * 1.4))
+                p.scale(size, size)
+            at = QPointF()
+            marked = (key.endswith("_wrist") and key[:2] in self.pin_hands
+                      or key.endswith("_ankle") and self.pin_feet == (key[:2],))
+            if self.linked and marked:
+                p.setPen(QPen(QColor("#17675f"), 1.6))
+                p.setBrush(QColor(26, 152, 125, 45))
+                p.drawEllipse(at, 10.5, 10.5)
+            if key in self.pins:
+                p.setPen(QPen(QColor("#59398a"), 3 if key == self.active else 2))
+                p.setBrush(QColor("#efe6fc"))
+                radius = 12 if key == self.active else 11
+                p.drawRoundedRect(QRectF(at.x()-radius, at.y()-radius, 2*radius, 2*radius), 5, 5)
+                if key != self.active:
+                    p.setBrush(QColor("#69449a"))
+                    p.drawEllipse(at, 4, 4)
+                    p.restore()
+                    continue
+            if key == self.active:
+                if key not in self.pins:
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(QColor(205, 91, 39, 45))
+                    p.drawEllipse(at, 14, 14)
+                p.setBrush(QColor("#b24c22"))
+                p.setPen(QPen(QColor("#ffffff"), 2))
+                p.drawEllipse(at, 8.5, 8.5)
+            else:
+                main = key in ("pelvis", "head", "chest", "l_wrist", "r_wrist", "l_ankle", "r_ankle")
+                p.setPen(QPen(QColor(23, 103, 95, 255 if main else 175), 2 if main else 1.5))
+                p.setBrush(QColor("#f6fffe"))
+                radius = 5.3 if main else 3.9
+                p.drawEllipse(at, radius, radius)
+            p.restore()
 
     def select(self, key):
         self._path = None
@@ -302,14 +393,29 @@ class Board(QWidget):
         if not self.handles:
             return None
         # Quando dois pontos coincidem, o seletor de articulação desempata.
-        camera = self.camera()
+        pane = self.pane_at(at)
+        if pane is None:
+            return None
+        camera = self.camera(pane)
+        k, ox, oy = self.transform(pane)
+
         def score(name):
-            dist = at - self.dot(name, camera)
-            return (dist.x() ** 2 + dist.y() ** 2, name != self.active, -camera.project(self.points[name])[2])
+            x, y, depth = camera.project(self.points[name])
+            d2 = (at.x()-ox-k*x)**2 + (at.y()-oy-k*y)**2
+            # O erro de arredondamento de um pixel não deve desfazer o
+            # desempate pelo seletor em uma vista de perfil.
+            return (0 if self.quad and d2 < 1 else d2, name != self.active, -depth)
+
         key = min(self.points, key=score)
-        return key if score(key)[0] <= 17 ** 2 else None
+        # Deixe espaço para arrastar o corpo entre dois controles próximos.
+        radius = (14 if key in self.pins else 10) if self.quad else 17
+        return key if score(key)[0] <= radius ** 2 else None
 
     def press(self, at):
+        pane = self.pane_at(at)
+        if pane is None:
+            return
+        self.pane = pane
         key = self.nearest(at)
         self.setFocus()
         if not key:
@@ -317,20 +423,28 @@ class Board(QWidget):
             if index is not None:
                 if index != self.index:
                     self.choose_model.emit(index)
-                self.camera()
-                self.placing = (at, self.models[self.index], self.view.camera, False)
+                camera = self.camera(pane)
+                if self.quad:
+                    self.quad.freeze(self)
+                self.placing = (at, self.models[self.index], camera.camera, False)
                 self.setCursor(Qt.ClosedHandCursor)
                 return
-            self.rotating = (at, self.yaw, self.pitch)
+            if pane:
+                self.panning = at, self.quad.offset[pane]
+            else:
+                self.rotating = (at, self.yaw, self.pitch)
             self.setCursor(Qt.SizeAllCursor)
+            self.update()
             return
         self.select(key)
-        self.anchor = (at, copy_points(self.points), self.camera())
+        if self.quad:
+            self.quad.freeze(self)
+        self.anchor = (at, copy_points(self.points), self.camera(pane))
         self.setCursor(Qt.ClosedHandCursor)
 
     def _toe_limit(self, original, target):
         """Mantenha um arco visível mesmo com a câmera alinhada ao pé."""
-        key, camera = self.active, self.camera()
+        key, camera = self.active, self.camera(self.pane)
         ankle = key[:2] + "ankle"
         ax, ay, _ = camera.project(original[ankle])
 
@@ -341,7 +455,8 @@ class Board(QWidget):
         # Levantar e encostar a caneta de novo não deve acumular voltas.
         # A direção de referência só vale para esta perna e esta vista.
         model = self.models[self.index]
-        view = (self.index, self.yaw, self.pitch, original[ankle], original[key[:2]+"knee"],
+        angles = self.quad.angles[self.pane] if self.pane else (self.yaw, self.pitch)
+        view = (self.index, self.pane, angles, original[ankle], original[key[:2]+"knee"],
                 model["x"], model["y"], model["z"], model["turn"], model.get("scale"))
         if key not in self._foot_axes or self._foot_axes[key][0] != view:
             axis = vector(original[key])
@@ -401,6 +516,11 @@ class Board(QWidget):
         return result
 
     def drag(self, at):
+        if self.panning is not None:
+            start, offset = self.panning
+            self.quad.offset[self.pane] = offset + at - start
+            self.update()
+            return
         if self.placing is not None:
             start, original, cam, started = self.placing
             if not started and (at - start).manhattanLength() < 4:
@@ -408,8 +528,20 @@ class Board(QWidget):
             if not started:
                 self.begin_position.emit()
                 self.placing = (start, original, cam, True)
-            scale = self.transform()[0] * cam.scale * cam.factor
+            scale = self.transform(self.pane)[0] * cam.scale * cam.factor
             delta = (at - start) / scale
+            if self.pane:
+                # Nas vistas ortográficas desloque somente nos dois eixos
+                # visíveis. O movimento livre da câmera continua no chão.
+                axes = (None, ("x", "y"), ("z", "y"), ("x", "z"))[self.pane]
+                values = (delta.x() * (-1 if self.pane == 2 else 1),
+                          delta.y() * (-1 if self.pane != 3 else 1))
+                fields = {}
+                for axis, amount in zip(axes, values):
+                    lo, hi = scene3d.LIMITS[axis]
+                    fields[axis] = round(max(lo, min(hi, original[axis]+amount)))
+                self.change_position(**fields)
+                return
             right, forward = delta.x(), delta.y() * (-1 if cam.sb < -.1 else 1)
             x = original["x"] + cam.ca * right + cam.sa * forward
             z = original["z"] - cam.sa * right + cam.ca * forward
@@ -424,7 +556,7 @@ class Board(QWidget):
             self.setCursor(Qt.OpenHandCursor if self.nearest(at) or self.body_at(at) is not None else Qt.ArrowCursor)
             return
         start, original, camera = self.anchor
-        delta = (at - start) / self.transform()[0]
+        delta = (at - start) / self.transform(self.pane)[0]
         at_start = delta.manhattanLength() < .5
         moving_toe = self.realistic and self.active.endswith("_foot") and self.points != original
         if at_start and not moving_toe:
@@ -439,6 +571,18 @@ class Board(QWidget):
         self.update()
 
     def release(self):
+        self.group_frame = None
+        if self.quad:
+            if self.figure_moving():
+                self.defer_detail()
+            elif self.panning is not None or self.rotating:
+                self.defer_detail((self.pane,))
+            elif self.quad.pending:
+                self.refine_timer.start(16)
+        if self.panning is not None:
+            self.panning = None
+            self.setCursor(Qt.ArrowCursor)
+            self.update()
         if self.placing is not None:
             self.placing = None
             self.setCursor(Qt.OpenHandCursor)
@@ -446,6 +590,7 @@ class Board(QWidget):
         if self.rotating:
             self.rotating = None
             self.setCursor(Qt.ArrowCursor)
+            self.update()
         if self.anchor is not None:
             original = self.anchor[1]
             self.anchor = None
@@ -454,16 +599,32 @@ class Board(QWidget):
                 self.committed.emit(original)
             self.update()
 
+    def _idle(self):
+        return self.anchor is self.placing is self.rotating is self.panning is None
+
+    def figure_moving(self):
+        return bool((self.anchor and self.anchor[1] != self.points)
+                    or (self.placing and self.placing[3]))
+
     def _pointer_press(self, at, button, buttons):
-        if button == Qt.RightButton:
+        if self.quad and button == Qt.MiddleButton and self._idle():
+            pane = self.pane_at(at)
+            if pane is not None:
+                self.pane = pane
+                self.panning = at, self.quad.offset[pane]
+                self.setFocus()
+                self.setCursor(Qt.SizeAllCursor)
+                self.update()
+        elif button == Qt.RightButton:
             # A trava é um comando isolado. Não inicie nem encerre um
             # arraste da articulação, do manequim ou da câmera.
-            if self.anchor is None and self.placing is None and self.rotating is None:
+            if self._idle():
                 key = self.nearest(at)
                 if key is not None:
+                    self.pane = self.pane_at(at)
                     self.select(key)
                     self.pin_requested.emit()
-        elif button == Qt.LeftButton and not buttons & Qt.RightButton:
+        elif button == Qt.LeftButton and not buttons & Qt.RightButton and self._idle():
             self.press(at)
 
     def mousePressEvent(self, event):
@@ -482,8 +643,30 @@ class Board(QWidget):
             self.drag(event.localPos())
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.LeftButton or (event.button() == Qt.MiddleButton and self.panning):
             self.release()
+
+    def wheelEvent(self, event):
+        if not self.quad or not self._idle():
+            return super().wheelEvent(event)
+        at = event.position()
+        pane = self.pane_at(at)
+        if pane is not None:
+            self.quad.magnify(self, pane, at, event.angleDelta().y() / 120.)
+            self.defer_detail((pane,))
+            self.update()
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event):
+        at = event.localPos()
+        if self.quad and event.button() == Qt.LeftButton and self._idle() and not self.nearest(at):
+            pane = self.pane_at(at)
+            if pane is not None and self.body_at(at) is None:
+                self.quad.reset(pane)
+                self.update()
+                event.accept()
+                return
+        super().mouseDoubleClickEvent(event)
 
     def tabletEvent(self, event):
         if event.type() == QEvent.TabletPress:
@@ -504,7 +687,7 @@ class Board(QWidget):
             dx, dy = keys[event.key()]
             step = 10 if event.modifiers() & Qt.ShiftModifier else 2
             old = self.points
-            cam = self.camera()
+            cam = self.camera(self.pane)
             x, y, z = cam.project(old[self.active])
             self.points = self.solve(old, cam.unproject(x + dx * step, y + dy * step, z))
             self.moved.emit()
@@ -609,6 +792,8 @@ class PoseEditor(QDialog):
         self.presets.addItems([tr(name) for name in rig.PRESETS])
         self.presets.addItem(tr("De joelhos"), "kneel")
         self.presets.addItem(tr("Quatro apoios"), "fours")
+        self.presets.insertSeparator(self.presets.count())
+        self.presets.addItem(tr("Minhas poses…"), "gallery")
         self.presets.activated[int].connect(self.load_pose)
         self.presets.setMaximumWidth(max(152, self.fontMetrics().horizontalAdvance(tr("Quatro apoios")) + 48))
         toolbar.addWidget(self.presets, 1)
@@ -805,6 +990,11 @@ class PoseEditor(QDialog):
         primary(self.apply_btn)
         self.fullscreen_btn = ToolButton("expand", tr("Tela cheia   F11"), self.toggle_fullscreen)
         self.window_geometry = None
+        self.quad_btn = ToolButton("quad", tr("Quatro vistas") + "  Q", toggle=True)
+        self.quad_btn.setToolTip(tr("Quatro vistas (Q). Arraste em qualquer vista. Use a roda para aproximar e o botão do meio para deslocar."))
+        self.quad_btn.toggled.connect(self.toggle_quad)
+        QShortcut(QKeySequence("Q"), self.board, activated=self.quad_btn.click, context=Qt.WidgetShortcut)
+        toolbar.addWidget(self.quad_btn)
         toolbar.addWidget(self.fullscreen_btn)
         self.tools = ToolButton("tools", tr("Ferramentas"), show_text=True, toggle=True)
         self.tools.setToolTip(tr("Mostrar ou ocultar Pose, Corpo e Cena."))
@@ -836,6 +1026,20 @@ class PoseEditor(QDialog):
         preferred = 1180 if scene3d.width(self.board.models) == scene3d.WIDTH else 825
         self.resize(min(preferred, int(size.width() * .85)), min(850, int(size.height() * .88)))
         self.board.setFocus()
+
+    def toggle_quad(self, enabled):
+        self.finish_gesture()
+        self.board.refine_timer.stop()
+        self.board.quad = QuadViews() if enabled else None
+        self.board.pane = 0
+        if enabled and len(self.board.models) > 1:
+            self.board.defer_detail()
+        self.board.update()
+        self.board.setFocus()
+        if enabled:
+            self.help.setText(tr("Roda para zoom. Arraste com o botão do meio. Duplo clique no fundo para reenquadrar."))
+        else:
+            self.update_tip()
 
     def show_tools(self, visible):
         self.finish_gesture()
@@ -1116,6 +1320,8 @@ class PoseEditor(QDialog):
         changed = (self.board.yaw, self.board.pitch) != angles
         self.board.yaw, self.board.pitch = angles
         if changed:
+            if self.board.quad:
+                self.board.quad.fixed[0] = None
             self.board.frame = None
             self.center_supports()
         self.yaw_label.setText("%d°" % self.board.yaw)
@@ -1493,7 +1699,11 @@ class PoseEditor(QDialog):
         self.board.setFocus()
 
     def load_pose(self, i):
-        if i:
+        if self.presets.itemData(i) == "gallery":
+            self.presets.setCurrentIndex(0)
+            self.open_poses()
+            return
+        if 0 < i <= self.presets.findData("fours"):
             fours = self.presets.itemData(i) == "fours"
             kneeling = fours or self.presets.itemData(i) == "kneel"
             pose = self._fit_preset(rig3d.preset(0 if kneeling else i - 1))
@@ -1529,6 +1739,10 @@ class PoseEditor(QDialog):
             self.pin_warning()
             return False
         self.record(self.board.points)
+        if self.board.quad:
+            self.board.quad.fit()
+            if len(self.board.models) > 1:
+                self.board.defer_detail()
         if level is not None:
             self.board.floor_level = level
             self.board.frame = None

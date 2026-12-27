@@ -1,4 +1,5 @@
 """Prova de integração. Executar dentro do kritarunner, com a pasta local disponível."""
+import os
 import runpy
 from pathlib import Path
 from PyQt5.QtCore import QEventLoop, QPointF, QTimer
@@ -100,6 +101,10 @@ def shot(widget, name):
 
 runpy.run_path("tests/language_cases.py")["test"](app, log)
 runpy.run_path("tests/mouse_cases.py")["test"](log)
+runpy.run_path("tests/quad_cases.py")["test"](log)
+runpy.run_path("tests/gallery_cases.py")["test"](log)
+if os.environ.get("TRACOGUIA_BENCHMARK") == "1":
+    runpy.run_path("tests/performance.py")["test"](log)
 runpy.run_path("tests/contacts.py")["test"](shot, log)
 runpy.run_path("tests/feet.py")["test"](shot, log)
 runpy.run_path("tests/floor_pose.py")["test"](app, shot, log)

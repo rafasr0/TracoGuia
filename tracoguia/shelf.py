@@ -3,12 +3,13 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QMessageBox, QPushButton, QVBoxLayout,
+    QMessageBox, QPushButton, QSizePolicy, QVBoxLayout,
 )
 
 from .i18n import tr
-from . import collision, library, posture, scene3d
-from .sections import primary
+from . import collision, library, pose_samples, posture, previews, scene3d
+from .gallery import PoseStrip, Preview
+from .sections import primary, tab_bar
 
 
 class _ShelfDialog(QDialog):
@@ -41,7 +42,6 @@ class _ShelfDialog(QDialog):
             control.clicked.connect(lambda checked=False: fn())
             return control
 
-        layout.addWidget(title(tr(self.save_title)))
         save = QHBoxLayout()
         self.name_box = QLineEdit()
         self.name_box.setPlaceholderText(tr(self.name_hint))
@@ -52,15 +52,19 @@ class _ShelfDialog(QDialog):
         self.name_box.returnPressed.connect(self.save)
         save.addWidget(self.name_box, 1)
         save.addWidget(self.save_btn)
-        layout.addLayout(save)
         self.message = QLabel()
         self.message.setTextFormat(Qt.PlainText)
         self.message.setWordWrap(True)
         self.message.setMinimumHeight(self.fontMetrics().lineSpacing() * 2)
         self.message.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self.message.setToolTip(str(self.store.folder))
-        layout.addWidget(self.message)
+        self.build(layout, save, title, button)
+        self.reload()
 
+    def build(self, layout, save, title, button):
+        layout.addWidget(title(tr(self.save_title)))
+        layout.addLayout(save)
+        layout.addWidget(self.message)
         body = QHBoxLayout()
         left = QVBoxLayout()
         self.count = title("")
@@ -86,7 +90,6 @@ class _ShelfDialog(QDialog):
         footer.addStretch()
         self.actions(footer, button)
         layout.addLayout(footer)
-        self.reload()
 
     def reload(self, uid=None):
         self.entries.blockSignals(True)
@@ -223,41 +226,155 @@ class LibraryDialog(_ShelfDialog):
 
 class PoseDialog(_ShelfDialog):
     heading = "Minhas poses"
-    save_title = "Salvar a pose atual"
     name_hint = "Nome da pose"
     save_label = "Salvar pose"
-    collection = "Poses neste computador"
-    intro = "Escolha uma pose para ver como ela fica no personagem atual. As medidas e a roupa continuam iguais."
 
-    def options(self, layout):
-        row = QHBoxLayout()
+    def build(self, layout, save, title, button):
+        available = self.parentWidget().screen().availableGeometry()
+        self.resize(min(776, int(available.width() * .94)), min(680, int(available.height() * .90)))
+        layout.setContentsMargins(12, 11, 12, 10)
+        layout.setSpacing(7)
+        save.insertWidget(0, title(tr("Pose do editor")))
+        current = QLabel()
+        current.setAccessibleName(tr("Pose do editor"))
+        current.setFixedSize(44, 36)
+        current.setScaledContents(True)
+        try:
+            image = previews.render([previews.local_model(self.source, self.source["points"],
+                                     self.source["floor_level"])], 0, previews.THUMB_ANGLE,
+                                    current.size() * 2)
+            current.setPixmap(QPixmap.fromImage(image))
+        except (ValueError, ArithmeticError):
+            current.hide()
+        save.insertWidget(0, current)
+        self.save_btn.setToolTip(tr("Salva a pose que está no editor 3D, com uma miniatura automática."))
+        layout.addLayout(save)
+
+        header = QHBoxLayout()
+        self.collections = tab_bar()
+        self.collections.setAccessibleName(tr("Galeria de poses"))
+        self.collections.addTab(tr("Minhas poses"))
+        self.collections.addTab(tr("Exemplos"))
+        self.collections.setExpanding(False)
+        self.collections.setDrawBase(False)
+        self.collections.currentChanged.connect(self.show_collection)
+        header.addWidget(self.collections)
         self.subject = QLabel()
+        self.subject.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.subject.setTextFormat(Qt.PlainText)
-        self.subject.setWordWrap(True)
-        self.subject.setText(tr("Prévia em ") + self.source["name"])
-        row.addWidget(self.subject, 1)
-        self.adapt = QCheckBox(tr("Ajustar braços"))
-        self.adapt.setToolTip(tr("Tenta afastar os braços do tronco mantendo os comprimentos. "
-                              "Desmarque para comparar com o gesto original."))
-        self.adapt.setChecked(True)
-        self.adapt.setVisible(False)
-        self.adapt.toggled.connect(self.refresh)
-        row.addWidget(self.adapt)
+        self.subject.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        header.addWidget(self.subject, 1)
+        layout.addLayout(header)
+
+        line = QHBoxLayout()
+        line.addWidget(title(tr("Câmera da cena")))
+        line.addStretch()
+        line.addWidget(QLabel(tr("Comparar")))
         self.view = QComboBox()
         self.view.setAccessibleName(tr("Ângulo da prévia"))
-        self.view.addItems([tr("Três quartos"), tr("Frente"), tr("Perfil"), tr("Costas"), tr("Câmera da cena")])
-        self.view.currentIndexChanged.connect(self.refresh)
-        self.view.setMinimumHeight(29)
-        row.addWidget(self.view)
-        layout.addLayout(row)
+        for name, angles in ((tr("Perfil"), (90, 0)), (tr("Frente"), (0, 0)),
+                             (tr("Três quartos"), (40, 8)), (tr("Costas"), (180, 0)),
+                             (tr("De cima"), (12, 55)), (tr("De baixo"), (12, -50))):
+            self.view.addItem(name, angles)
+        self.view.currentIndexChanged.connect(self.compare)
+        self.view.setMinimumSize(126, 29)
+        line.addWidget(self.view)
+        layout.addLayout(line)
+        views = QHBoxLayout()
+        views.setSpacing(9)
+        self.scene_preview = Preview(tr("Câmera da cena"))
+        self.preview = Preview(tr("Ângulo da prévia"))
+        views.addWidget(self.scene_preview, 1)
+        views.addWidget(self.preview, 1)
+        layout.addLayout(views, 3)
 
-    def actions(self, footer, button):
+        self.entries = PoseStrip(self.icon_for_row)
+        self.entries.currentRowChanged.connect(self.refresh)
+        self.entries.itemDoubleClicked.connect(lambda item: self.choose(False))
+        layout.addWidget(self.entries, 1)
+        self.adapt = QCheckBox(tr("Ajustar braços"))
+        self.adapt.setToolTip(tr("Tenta afastar os braços do tronco mantendo os comprimentos. "
+                                 "Desmarque para comparar com o gesto original."))
+        self.adapt.setChecked(True)
+        self.adapt.toggled.connect(self.refresh)
+        footer = QHBoxLayout()
+        self.remove_btn = button(tr("Excluir da biblioteca…"), self.remove)
+        footer.addWidget(self.remove_btn)
+        footer.addWidget(self.adapt)
+        footer.addStretch()
+        footer.addWidget(button(tr("Fechar"), self.reject))
         self.apply_btn = button(tr("Aplicar pose"), lambda: self.choose(False))
         primary(self.apply_btn)
         footer.addWidget(self.apply_btn)
+        self.message.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.message.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        layout.addWidget(self.message)
+        layout.addLayout(footer)
+        self.notice = ""
+        self.saved = []
+        self.last_rows = [0, 1]
+        self.collection = None
+        self.comparison = None
+
+    def reload(self, uid=None):
+        self.notice = ""
+        try:
+            self.saved = self.store.items()
+            if self.store.skipped:
+                self.notice = tr("%d arquivo(s) sem leitura. Mantive os originais no disco.") % self.store.skipped
+        except (OSError, ValueError) as exc:
+            self.saved = []
+            self.notice = str(exc)
+        self.collections.setTabText(0, "%s (%d)" % (tr("Minhas poses"), len(self.saved)))
+        tab = 1 if self.collection is None and not self.saved else 0
+        self.collections.blockSignals(True)
+        self.collections.setCurrentIndex(tab)
+        self.collections.blockSignals(False)
+        self.show_collection(tab, uid)
+
+    def show_collection(self, tab, uid=None):
+        if self.collection is not None:
+            self.last_rows[self.collection] = max(0, self.entries.currentRow())
+        self.collection = tab
+        self.records = pose_samples.examples() if tab else self.saved
+        row = min(self.last_rows[tab], len(self.records)-1)
+        if uid:
+            row = next((i for i, (key, _) in enumerate(self.records) if key == uid), row)
+        self.remove_btn.setVisible(not tab and bool(self.records))
+        self.entries.populate(self.records, row)
+        self.refresh()
+
+    def icon_for_row(self, row):
+        uid, item = self.records[row]
+        if self.collection:
+            try:
+                return previews.thumbnail(item["gesture"], self.source)
+            except (ArithmeticError, ValueError):
+                return None
+        return self.store.thumbnail(uid, self.source, item)
+
+    def remove(self):
+        if not self.collection:
+            super().remove()
 
     def saved_message(self):
-        return tr("Pose salva. Em qualquer cena, selecione outro manequim e abra Minhas poses para usá-la.")
+        if self.message.text() == tr("Clique para comparar. Clique duas vezes para aplicar."):
+            return tr("Pose salva. A miniatura acompanha o gesto na galeria.")
+        return tr("Pose salva.") + " " + self.message.text()
+
+    def compare(self, *_args):
+        if self.comparison is not None:
+            self.preview.display([self.comparison], 0, self.view.currentData(), self.board.show_floor)
+
+    def _caption(self, text):
+        self.subject.setToolTip(text)
+        self.subject.setText(self.subject.fontMetrics().elidedText(
+            text, Qt.ElideMiddle, max(80, self.subject.width())))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "subject"):
+            self._caption(self.subject.toolTip())
 
     def _fit(self, points, level):
         if not (self.board.protect and self.board.linked):
@@ -282,28 +399,41 @@ class PoseDialog(_ShelfDialog):
 
     def refresh(self, *_args):
         row = self.entries.currentRow()
-        self.selection = None
-        self.remove_btn.setEnabled(row >= 0)
+        self.selection = self.comparison = None
         self.adapt.setVisible(False)
-        self.view.setEnabled(row >= 0)
-        self.preview.setText(tr("Salve sua primeira pose\npara vê-la aqui."))
-        if row >= 0:
-            try:
-                gesture = self.records[row][1]["gesture"]
-                points, level = posture.transfer(gesture, self.source)
-                points, note = self._fit(points, level)
-                current = self.board.yaw - self.source["turn"], self.board.pitch
-                angles = ((-25, 7), (0, 0), (90, 0), (180, 0), current)[self.view.currentIndex()]
-                self.draw_preview(dict(self.source, points=points, floor_level=level), angles)
-                if not self.board.allows(points):
-                    self.message.setText(tr("Um ponto fixo impede esta pose. Solte os pontos em Apoios para aplicá-la."))
-                else:
-                    self.selection = (points, level)
-                    if self.source.get("pin_hands") or "table" in self.source:
-                        note = tr("Aplicar solta as mãos e retira a mesa. ") + (note or "")
-                    if note or not self.store.skipped:
-                        self.message.setText(note or tr(self.intro))
-            except ValueError as exc:
-                self.preview.setText(tr("Prévia indisponível"))
-                self.message.setText(str(exc))
-        self.apply_btn.setEnabled(self.selection is not None)
+        self.apply_btn.setEnabled(False)
+        self.remove_btn.setEnabled(not self.collection and row >= 0)
+        self.view.setEnabled(False)
+        if row < 0:
+            self._caption(self.source["name"])
+            self.message.setText(self.notice or tr("Dê um nome à pose do editor e clique em Salvar pose."))
+            self.scene_preview.empty(tr("Salve sua primeira pose\npara vê-la aqui."))
+            self.preview.empty(tr("Escolha uma pose em Exemplos."))
+            return
+        self.entries.ensure_icon(row)
+        record = self.records[row][1]
+        self._caption(record["name"] + "  ·  " + self.source["name"])
+        try:
+            points, level = posture.transfer(record["gesture"], self.source)
+            points, note = self._fit(points, level)
+            models = self.board.members(points)
+            model = models[self.board.index]
+            model["floor_level"] = level
+            model.pop("table", None)
+            self.scene_preview.display(models, self.board.index, (self.board.yaw, self.board.pitch),
+                                       self.board.show_floor)
+            self.comparison = previews.local_model(self.source, points, level)
+            self.view.setEnabled(True)
+            self.compare()
+            if not self.board.allows(points):
+                note = tr("Um ponto fixo impede esta pose. Solte os pontos em Apoios para aplicá-la.")
+            else:
+                self.selection = (points, level)
+                self.apply_btn.setEnabled(True)
+                if self.source.get("pin_hands") or "table" in self.source:
+                    note = tr("Aplicar solta as mãos e retira a mesa. ") + (note or "")
+            self.message.setText(note or self.notice or tr("Clique para comparar. Clique duas vezes para aplicar."))
+        except ValueError as exc:
+            self.scene_preview.empty(tr("Prévia indisponível"))
+            self.preview.empty(tr("Prévia indisponível"))
+            self.message.setText(str(exc))

@@ -18,13 +18,8 @@ class _TabBar(QTabBar):
         return size
 
 
-def tabs(name):
-    """Navegação com o mesmo destaque no painel do Krita e no editor."""
-    widget = QTabWidget()
-    widget.setAccessibleName(name)
+def tab_bar():
     bar = _TabBar()
-    widget.setTabBar(bar)
-    widget.setDocumentMode(True)
     bar.setExpanding(True)
     bar.setElideMode(Qt.ElideNone)
     bar.setStyleSheet("""
@@ -35,6 +30,15 @@ def tabs(name):
                                 border-bottom: 2px solid #299887; font-weight: bold; }
         QTabBar::tab:focus { border-bottom-color: palette(highlight); }
     """)
+    return bar
+
+
+def tabs(name):
+    """Navegação com o mesmo destaque no painel do Krita e no editor."""
+    widget = QTabWidget()
+    widget.setAccessibleName(name)
+    widget.setTabBar(tab_bar())
+    widget.setDocumentMode(True)
     return widget
 
 

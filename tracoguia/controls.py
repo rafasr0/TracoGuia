@@ -29,6 +29,10 @@ def _icon(kind, color):
             p.drawLine(corner, 4, corner, 9)
             p.translate(24, 0)
             p.rotate(90)
+    elif kind == "quad":
+        for x in (2.5, 13.5):
+            for y in (2.5, 13.5):
+                p.drawRoundedRect(QRectF(x, y, 8, 8), 1.4, 1.4)
     elif kind == "tools":
         for y, x in ((6, 9), (12, 16), (18, 8)):
             p.drawLine(3, y, x-2, y)

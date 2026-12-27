@@ -4,7 +4,7 @@
 
 Monte uma pose ou uma cena com vários personagens em 3D. Escolha o ângulo da câmera, transforme a vista em uma guia e desenhe à mão em uma camada separada no Krita.
 
-**[Baixar ZIP · v0.17.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.17.0.zip)** · [Instalar](#instalar) · [Primeira pose](#quatro-apoios)
+**[Baixar ZIP · v0.18.0](https://github.com/rafasr0/TracoGuia/raw/refs/heads/main/dist/TracoGuia-0.18.0.zip)** · [Instalar](#instalar) · [Primeira pose](#quatro-apoios)
 
 ![À esquerda, quatro manequins no editor 3D. À direita, os contornos da mesma cena como guia de desenho no Krita.](docs/pose-to-guide.pt-BR.png)
 
@@ -14,7 +14,7 @@ Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
 ## Instalar
 
-1. Baixe **TracoGuia-0.17.0.zip** pelo link acima e mantenha o arquivo compactado. O botão **Code → Download ZIP** do GitHub baixa o projeto inteiro, em um formato incompatível com o importador do Krita.
+1. Baixe **TracoGuia-0.18.0.zip** pelo link acima e mantenha o arquivo compactado. O botão **Code → Download ZIP** do GitHub baixa o projeto inteiro, em um formato incompatível com o importador do Krita.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…** e selecione o ZIP. Habilite o plugin quando o Krita perguntar e reinicie o aplicativo.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Open panel**.
 
@@ -37,6 +37,18 @@ Abra **Guias → Novo estudo → Editar pose 3D**. Para desenhar sobre uma tela 
 ![Editor com a lateral aberta e o pulso esquerdo fixo.](docs/tools.pt-BR.png)
 
 [Montar um chute](#como-montar-um-chute) · [Reutilizar uma pose](#usar-uma-pose-em-outro-personagem) · [Montar uma cena](#montar-uma-cena) · [Controles](#controles)
+
+### Quatro vistas
+
+Clique nos quatro quadrados ao lado de **Tela cheia** ou pressione **Q** com o foco na área do manequim. Para montar um chute, levante o tornozelo em **Frente**, ajuste o alcance da perna em **Perfil** e confira a direção do pé em **Topo**. Se dois pontos coincidirem, escolha a articulação pelo nome na barra inferior antes de arrastar.
+
+![O mesmo tornozelo selecionado nas quatro vistas de um chute.](docs/quad.pt-BR.png)
+
+- **Câmera** mostra a perspectiva que vai para a guia do Krita. Arraste o fundo para girá-la. As outras três vistas usam projeção paralela e mantêm o ângulo.
+- Use a roda do mouse para aproximar e o botão do meio para deslocar cada vista. Nas vistas fixas, também dá para arrastar o fundo com o botão esquerdo. Dê dois cliques no fundo para reenquadrar. Esses ajustes ficam só no editor.
+- Em cenas com mais figuras, arraste o corpo entre os pontos para mover o manequim inteiro. Nas três vistas fixas, o movimento segue os dois eixos visíveis. Durante o arraste, o editor simplifica os volumes e destaca a figura em movimento. Ao soltar, os detalhes voltam automaticamente.
+
+Pressione **Q** novamente para voltar à vista única.
 
 ### Quatro apoios
 
@@ -81,15 +93,17 @@ Os nomes dos lados seguem a vista frontal e permanecem iguais quando a câmera g
 
 ![A mesma pose de aceno em três corpos diferentes](docs/poses.pt-BR.png)
 
-1. Selecione a figura em **Editar pose 3D** ou **Editar cena 3D**. Abra **Ferramentas → Pose → Minhas poses**, dê um nome ao gesto e clique em **Salvar pose**. A biblioteca fica disponível mesmo se você cancelar a edição da cena.
-2. Selecione outro manequim, inclusive em outro desenho, e abra **Minhas poses**. Escolha a pose na lista. Use a prévia para comparar a frente, o perfil, as costas, a vista em três quartos e o ângulo da câmera da cena.
-3. Clique em **Aplicar pose**. A figura mantém o nome, a roupa, a altura, as medidas, a posição e a rotação na cena. Os outros personagens continuam onde estavam. Use **Desfazer** se quiser voltar. Confirme a edição e salve o desenho em KRA.
+1. Selecione a figura no editor 3D. Abra **Pose inicial → Minhas poses** ou **Ferramentas → Pose → Minhas poses**. Dê um nome ao gesto e clique em **Salvar pose**. A imagem ao lado do campo de nome mostra a pose do editor que será salva, mesmo enquanto você compara outros gestos.
+2. Selecione outro manequim, inclusive em outro desenho. Na galeria, clique numa miniatura de **Minhas poses** ou experimente uma das seis poses de **Exemplos**. À esquerda você vê a figura isolada pela câmera da cena. Em **Comparar**, escolha entre frente, perfil, costas, três quartos, de cima ou de baixo.
+3. Dê dois cliques na miniatura ou clique em **Aplicar pose**. A figura mantém o nome, a roupa, a altura, as medidas, a posição e a rotação na cena. Os outros personagens continuam onde estavam. Use **Desfazer** se quiser voltar. Confirme a edição e salve o desenho em KRA.
+
+![A galeria mostra o chute pela câmera da cena e de perfil.](docs/gallery.pt-BR.png)
 
 O arquivo da pose guarda as direções dos segmentos, a orientação do tórax e da bacia e o contato das duas solas. O editor reconstrói o gesto com os comprimentos da figura selecionada e alinha a pose ao seu nível de apoio. Braços mais curtos podem alcançar um ponto diferente. Uma trava incompatível impede a aplicação. Trocar de pose solta o apoio das mãos e remove a mesa da figura.
 
 Se um braço entrar no tronco por causa das novas medidas, o painel pode sugerir **Ajustar braços**. Alterne essa opção para comparar o resultado com o gesto original. A prévia avisa se ainda houver sobreposição.
 
-Cada pose fica em um JSON na pasta `tracoguia/poses` dos dados do Krita, separada dos manequins. Passe o cursor sobre a mensagem abaixo do nome para conferir a pasta. Excluir uma pose da biblioteca mantém todos os desenhos já feitos com ela.
+Cada pose fica em um JSON na pasta `tracoguia/poses` dos dados do Krita. A miniatura é criada automaticamente em `poses/miniaturas`. A galeria recria imagens ausentes de poses antigas conforme você as visualiza. Passe o cursor sobre a mensagem no rodapé para conferir a pasta. A pose salva continua disponível mesmo se você cancelar a edição da cena. Excluir uma pose da biblioteca mantém os desenhos já feitos com ela.
 
 ## Controlar os movimentos
 
