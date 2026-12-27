@@ -54,6 +54,7 @@ def test(shot, log):
     e = PoseEditor(original)
     e.setAttribute(Qt.WA_DontShowOnScreen)
     e.resize(880, 780)
+    e.tools.click()
     e.show()
     e.grab()
     b = e.board

@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import (
     QMessageBox, QPushButton, QVBoxLayout,
 )
 
+from .i18n import tr
 from . import collision, library, posture, scene3d
 from .sections import primary
 
@@ -13,7 +14,7 @@ from .sections import primary
 class _ShelfDialog(QDialog):
     def __init__(self, editor, storage):
         super().__init__(editor)
-        self.setWindowTitle("Traço Guia  •  " + self.heading)
+        self.setWindowTitle("Traço Guia  •  " + tr(self.heading))
         self.board = editor.board
         self.store = storage
         self.source = editor.board.members()[editor.board.index]
@@ -40,14 +41,14 @@ class _ShelfDialog(QDialog):
             control.clicked.connect(lambda checked=False: fn())
             return control
 
-        layout.addWidget(title(self.save_title))
+        layout.addWidget(title(tr(self.save_title)))
         save = QHBoxLayout()
         self.name_box = QLineEdit()
-        self.name_box.setPlaceholderText(self.name_hint)
-        self.name_box.setAccessibleName(self.name_hint)
+        self.name_box.setPlaceholderText(tr(self.name_hint))
+        self.name_box.setAccessibleName(tr(self.name_hint))
         self.name_box.setMaxLength(48)
         self.name_box.setMinimumHeight(30)
-        self.save_btn = button(self.save_label, self.save)
+        self.save_btn = button(tr(self.save_label), self.save)
         self.name_box.returnPressed.connect(self.save)
         save.addWidget(self.name_box, 1)
         save.addWidget(self.save_btn)
@@ -65,23 +66,23 @@ class _ShelfDialog(QDialog):
         self.count = title("")
         left.addWidget(self.count)
         self.entries = QListWidget()
-        self.entries.setAccessibleName(self.heading)
+        self.entries.setAccessibleName(tr(self.heading))
         self.entries.setSpacing(2)
         self.entries.currentRowChanged.connect(self.refresh)
         left.addWidget(self.entries, 1)
-        self.remove_btn = button("Excluir da biblioteca…", self.remove)
+        self.remove_btn = button(tr("Excluir da biblioteca…"), self.remove)
         left.addWidget(self.remove_btn)
         body.addLayout(left, 4)
         self.preview = QLabel()
         self.preview.setFixedSize(244, 288)
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setStyleSheet("background: #fcfbf7; color: #526776; border-radius: 6px;")
-        self.preview.setAccessibleName("Prévia do manequim")
+        self.preview.setAccessibleName(tr("Prévia do manequim"))
         body.addWidget(self.preview, 0, Qt.AlignCenter)
         layout.addLayout(body, 1)
         self.options(layout)
         footer = QHBoxLayout()
-        footer.addWidget(button("Fechar", self.reject))
+        footer.addWidget(button(tr("Fechar"), self.reject))
         footer.addStretch()
         self.actions(footer, button)
         layout.addLayout(footer)
@@ -93,14 +94,14 @@ class _ShelfDialog(QDialog):
         self.records = []
         try:
             self.records = self.store.items()
-            self.message.setText(self.intro)
+            self.message.setText(tr(self.intro))
             if self.store.skipped:
-                self.message.setText("%d arquivo(s) sem leitura. Mantive os originais no disco." % self.store.skipped)
+                self.message.setText(tr("%d arquivo(s) sem leitura. Mantive os originais no disco.") % self.store.skipped)
         except (OSError, ValueError) as exc:
             self.message.setText(str(exc))
         finally:
             self.entries.blockSignals(False)
-        self.count.setText("%s (%d)" % (self.collection, len(self.records)))
+        self.count.setText("%s (%d)" % (tr(self.collection), len(self.records)))
         self.entries.addItems([item["name"] for _, item in self.records])
         row = next((i for i, (key, _) in enumerate(self.records) if key == uid), 0)
         if self.records:
@@ -143,13 +144,13 @@ class _ShelfDialog(QDialog):
             return
         uid, model = self.records[row]
         prompt = QMessageBox(self)
-        prompt.setWindowTitle("Excluir da biblioteca")
+        prompt.setWindowTitle(tr("Excluir da biblioteca"))
         prompt.setIcon(QMessageBox.Question)
         prompt.setTextFormat(Qt.PlainText)
-        prompt.setText("Excluir “%s” da biblioteca deste computador?" % model["name"])
-        prompt.setInformativeText("As cenas que você já montou vão continuar iguais.")
-        confirm = prompt.addButton("Excluir", QMessageBox.DestructiveRole)
-        cancel = prompt.addButton("Cancelar", QMessageBox.RejectRole)
+        prompt.setText(tr("Excluir “%s” da biblioteca deste computador?") % model["name"])
+        prompt.setInformativeText(tr("As cenas que você já montou vão continuar iguais."))
+        confirm = prompt.addButton(tr("Excluir"), QMessageBox.DestructiveRole)
+        cancel = prompt.addButton(tr("Cancelar"), QMessageBox.RejectRole)
         prompt.setDefaultButton(cancel)
         prompt.exec_()
         if prompt.clickedButton() is confirm:
@@ -174,8 +175,8 @@ class LibraryDialog(_ShelfDialog):
     intro = "A cópia guarda corpo, roupa e pose, mesmo se você cancelar a edição da cena."
 
     def options(self, layout):
-        self.reuse_pose = QCheckBox("Usar pose salva")
-        self.reuse_pose.setToolTip("Desmarque para começar em pé com a mesma roupa e as mesmas proporções.")
+        self.reuse_pose = QCheckBox(tr("Usar pose salva"))
+        self.reuse_pose.setToolTip(tr("Desmarque para começar em pé com a mesma roupa e as mesmas proporções."))
         self.reuse_pose.toggled.connect(self.refresh)
         options = QHBoxLayout()
         self.spec = QLabel()
@@ -185,18 +186,18 @@ class LibraryDialog(_ShelfDialog):
         layout.addLayout(options)
 
     def actions(self, footer, button):
-        self.replace_btn = button("Substituir atual", lambda: self.choose(True))
-        self.replace_btn.setToolTip("Solte os pontos fixos em Apoios para substituir a figura." if self.pinned else
-                                    "Troca a figura selecionada e conserva sua posição e rotação.")
-        self.add_btn = button("Adicionar à cena", lambda: self.choose(False))
+        self.replace_btn = button(tr("Substituir atual"), lambda: self.choose(True))
+        self.replace_btn.setToolTip(tr("Solte os pontos fixos em Apoios para substituir a figura.") if self.pinned else
+                                    tr("Troca a figura selecionada e conserva sua posição e rotação."))
+        self.add_btn = button(tr("Adicionar à cena"), lambda: self.choose(False))
         primary(self.add_btn)
         footer.addWidget(self.replace_btn)
         footer.addWidget(self.add_btn)
 
     def saved_message(self):
         if self.pinned:
-            return "Cópia salva neste computador. Para substituir o manequim atual, solte os pontos fixos em Apoios."
-        return "Cópia salva. Abra Meus manequins em outro desenho para reutilizá-la."
+            return tr("Cópia salva neste computador. Para substituir o manequim atual, solte os pontos fixos em Apoios.")
+        return tr("Cópia salva. Abra Meus manequins em outro desenho para reutilizá-la.")
 
     def refresh(self, *_args):
         row = self.entries.currentRow()
@@ -204,17 +205,17 @@ class LibraryDialog(_ShelfDialog):
         self.remove_btn.setEnabled(row >= 0)
         self.reuse_pose.setEnabled(row >= 0)
         self.spec.clear()
-        self.preview.setText("Salve seu primeiro manequim\npara vê-lo aqui.")
+        self.preview.setText(tr("Salve seu primeiro manequim\npara vê-lo aqui."))
         if row >= 0:
             try:
                 model = library.instantiate(self.records[row][1], self.reuse_pose.isChecked())
                 self.draw_preview(model)
                 self.selection = model
-                base = ("Neutra", "Masculina", "Feminina")[model.get("base", 0)]
+                base = (tr("Neutra"), tr("Masculina"), tr("Feminina"))[model.get("base", 0)]
                 self.spec.setText("%s  ·  %d%%  ·  %s" % (base, model.get("scale", 100),
-                                  "Pose salva" if self.reuse_pose.isChecked() else "Em pé"))
+                                  tr("Pose salva") if self.reuse_pose.isChecked() else tr("Em pé")))
             except ValueError as exc:
-                self.preview.setText("Prévia indisponível")
+                self.preview.setText(tr("Prévia indisponível"))
                 self.message.setText(str(exc))
         self.add_btn.setEnabled(self.selection is not None)
         self.replace_btn.setEnabled(self.selection is not None and not self.pinned)
@@ -233,30 +234,30 @@ class PoseDialog(_ShelfDialog):
         self.subject = QLabel()
         self.subject.setTextFormat(Qt.PlainText)
         self.subject.setWordWrap(True)
-        self.subject.setText("Prévia em " + self.source["name"])
+        self.subject.setText(tr("Prévia em ") + self.source["name"])
         row.addWidget(self.subject, 1)
-        self.adapt = QCheckBox("Ajustar braços")
-        self.adapt.setToolTip("Tenta afastar os braços do tronco mantendo os comprimentos. "
-                              "Desmarque para comparar com o gesto original.")
+        self.adapt = QCheckBox(tr("Ajustar braços"))
+        self.adapt.setToolTip(tr("Tenta afastar os braços do tronco mantendo os comprimentos. "
+                              "Desmarque para comparar com o gesto original."))
         self.adapt.setChecked(True)
         self.adapt.setVisible(False)
         self.adapt.toggled.connect(self.refresh)
         row.addWidget(self.adapt)
         self.view = QComboBox()
-        self.view.setAccessibleName("Ângulo da prévia")
-        self.view.addItems(["Três quartos", "Frente", "Perfil", "Costas", "Câmera da cena"])
+        self.view.setAccessibleName(tr("Ângulo da prévia"))
+        self.view.addItems([tr("Três quartos"), tr("Frente"), tr("Perfil"), tr("Costas"), tr("Câmera da cena")])
         self.view.currentIndexChanged.connect(self.refresh)
         self.view.setMinimumHeight(29)
         row.addWidget(self.view)
         layout.addLayout(row)
 
     def actions(self, footer, button):
-        self.apply_btn = button("Aplicar pose", lambda: self.choose(False))
+        self.apply_btn = button(tr("Aplicar pose"), lambda: self.choose(False))
         primary(self.apply_btn)
         footer.addWidget(self.apply_btn)
 
     def saved_message(self):
-        return "Pose salva. Em qualquer cena, selecione outro manequim e abra Minhas poses para usá-la."
+        return tr("Pose salva. Em qualquer cena, selecione outro manequim e abra Minhas poses para usá-la.")
 
     def _fit(self, points, level):
         if not (self.board.protect and self.board.linked):
@@ -274,10 +275,10 @@ class PoseDialog(_ShelfDialog):
                 points = fitted
         contacts = guard.contacts(points)
         if any(peer is not None for _, peer, _ in contacts):
-            return points, "Esta pose encosta em outro manequim. Confira a distância entre eles na cena."
+            return points, tr("Esta pose encosta em outro manequim. Confira a distância entre eles na cena.")
         if contacts:
-            return points, "Há sobreposição neste corpo. Confira a prévia de perfil ou ajuste a pose depois de aplicar."
-        return points, "Os braços foram ajustados ao corpo. Desmarque Ajustar braços para comparar."
+            return points, tr("Há sobreposição neste corpo. Confira a prévia de perfil ou ajuste a pose depois de aplicar.")
+        return points, tr("Os braços foram ajustados ao corpo. Desmarque Ajustar braços para comparar.")
 
     def refresh(self, *_args):
         row = self.entries.currentRow()
@@ -285,7 +286,7 @@ class PoseDialog(_ShelfDialog):
         self.remove_btn.setEnabled(row >= 0)
         self.adapt.setVisible(False)
         self.view.setEnabled(row >= 0)
-        self.preview.setText("Salve sua primeira pose\npara vê-la aqui.")
+        self.preview.setText(tr("Salve sua primeira pose\npara vê-la aqui."))
         if row >= 0:
             try:
                 gesture = self.records[row][1]["gesture"]
@@ -295,14 +296,14 @@ class PoseDialog(_ShelfDialog):
                 angles = ((-25, 7), (0, 0), (90, 0), (180, 0), current)[self.view.currentIndex()]
                 self.draw_preview(dict(self.source, points=points, floor_level=level), angles)
                 if not self.board.allows(points):
-                    self.message.setText("Um ponto fixo impede esta pose. Solte os pontos em Apoios para aplicá-la.")
+                    self.message.setText(tr("Um ponto fixo impede esta pose. Solte os pontos em Apoios para aplicá-la."))
                 else:
                     self.selection = (points, level)
                     if self.source.get("pin_hands") or "table" in self.source:
-                        note = "Aplicar solta as mãos e retira a mesa. " + (note or "")
+                        note = tr("Aplicar solta as mãos e retira a mesa. ") + (note or "")
                     if note or not self.store.skipped:
-                        self.message.setText(note or self.intro)
+                        self.message.setText(note or tr(self.intro))
             except ValueError as exc:
-                self.preview.setText("Prévia indisponível")
+                self.preview.setText(tr("Prévia indisponível"))
                 self.message.setText(str(exc))
         self.apply_btn.setEnabled(self.selection is not None)

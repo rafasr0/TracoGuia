@@ -1,6 +1,7 @@
 """Uma pose contém orientações, sem roupa, escala, medidas ou coordenadas de cena."""
 from math import dist
 
+from .i18n import tr
 from . import body3d as v, rig3d
 
 
@@ -19,7 +20,7 @@ def soles(points, measures):
 
 def _direction(vector):
     if v.length(vector) < _EPS:
-        raise ValueError(_INVALID)
+        raise ValueError(tr(_INVALID))
     return v.unit(vector)
 
 
@@ -29,7 +30,7 @@ def _axes(p):
     down = _direction(v.sub(p["chest"], p["neck"]))
     across = _direction(v.sub(p["r_shoulder"], p["l_shoulder"]))
     if v.length(v.cross(across, down)) < _EPS:
-        raise ValueError(_INVALID)
+        raise ValueError(tr(_INVALID))
     chest = v.frame(down, across)
     right = _direction(v.sub(p["r_hip"], p["l_hip"]))
     middle = v.mix(p["l_hip"], p["r_hip"], .5)
@@ -43,7 +44,7 @@ def _axes(p):
 def capture(model):
     p = model.get("points")
     if not rig3d.valid(p):
-        raise ValueError(_INVALID)
+        raise ValueError(tr(_INVALID))
     chest, hips = _axes(p)
     a, b = soles(p, model.get("proportions", {}))
     return dict(bones={end: _direction(v.sub(p[end], p[start])) for start, end in _EDGES},
@@ -86,12 +87,12 @@ def _place(points, level, measures, both_feet):
         start = lo - min(pos[i] for pos in points.values())
         end = hi - max(pos[i] for pos in points.values())
         if start > end or (i != 1 and (start > 0 or end < 0)):
-            raise ValueError("A pose excede o alcance deste manequim. Aplique uma pose mais compacta.")
+            raise ValueError(tr("A pose excede o alcance deste manequim. Aplique uma pose mais compacta."))
         translation.append(max(start, min(end, level - low if i == 1 else 0.)))
     level = low + translation[1]
     out = {k: v.add(row, translation) for k, row in points.items()}
     if not rig3d.valid(out) or not -300 <= level <= 1150:
-        raise ValueError("A pose não cabe nos limites deste manequim.")
+        raise ValueError(tr("A pose não cabe nos limites deste manequim."))
     if both_feet:
         offsets = tuple(level - y for y in soles(out, measures))
         if max(offsets) > 1e-5:
@@ -103,7 +104,7 @@ def transfer(pose, model):
     """Reconstrói a pose com os comprimentos atuais, inclusive os assimétricos."""
     p = model.get("points")
     if not valid(pose) or not rig3d.valid(p):
-        raise ValueError("Pose ou manequim inválido.")
+        raise ValueError(tr("Pose ou manequim inválido."))
     chest, hips = _axes(p)
     q = {"pelvis": tuple(p["pelvis"])}
     for a, b in _EDGES[:2]:

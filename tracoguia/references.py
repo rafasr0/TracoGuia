@@ -8,6 +8,7 @@ from PyQt5.QtGui import QColor, QImage, QImageReader, QPainter, QPalette
 from PyQt5.QtWidgets import (
     QComboBox, QFileDialog, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
+from .i18n import tr
 
 
 class _Preview(QWidget):
@@ -20,7 +21,6 @@ class _Preview(QWidget):
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         self.setBackgroundRole(QPalette.Base)
         self.setAutoFillBackground(True)
-        self.setAccessibleName("Imagem de referência")
 
     def sizeHint(self):
         return QSize(190, 210)
@@ -45,7 +45,7 @@ class _Preview(QWidget):
         painter = QPainter(self)
         if self.image.isNull():
             painter.setPen(self.palette().color(QPalette.Text))
-            painter.drawText(self.rect(), Qt.AlignCenter, "Sem imagem")
+            painter.drawText(self.rect(), Qt.AlignCenter, tr("Sem imagem"))
         else:
             painter.setRenderHint(QPainter.SmoothPixmapTransform)
             painter.drawImage(self.image_rect(), self.image, QRectF(self.image.rect()))
@@ -76,16 +76,16 @@ class _Preview(QWidget):
 
 class ReferenceTab(QWidget):
     picked = pyqtSignal(QColor)
+    categories = ("Personagem", "Roupa", "Cores")
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.category = QComboBox()
-        self.category.setAccessibleName("Tipo de referência")
-        self.category.addItems(["Personagem", "Roupa", "Cores"])
+        self.category.addItems(self.categories)
         self.preview = _Preview(self)
         self.status = QLabel()
         self.status.setWordWrap(True)
-        self.open_button = QPushButton("Abrir imagem…")
+        self.open_button = QPushButton()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
@@ -100,6 +100,20 @@ class ReferenceTab(QWidget):
         self.preview.sampled.connect(self._picked)
         self.open_button.clicked.connect(self._open)
         self._show_slot(self.category.currentIndex())
+        self.retranslate()
+
+    def retranslate(self):
+        self.category.setAccessibleName(tr("Tipo de referência"))
+        for i, title in enumerate(self.categories):
+            self.category.setItemText(i, tr(title))
+        self.preview.setAccessibleName(tr("Imagem de referência"))
+        self.preview.update()
+        self.open_button.setText(tr("Abrir imagem…"))
+        self.message(*self._last_message)
+
+    def message(self, source, suffix=""):
+        self._last_message = source, suffix
+        self.status.setText(tr(source) + suffix)
 
     @staticmethod
     def _read(path):
@@ -114,29 +128,29 @@ class ReferenceTab(QWidget):
         image = self._read(path)
         self.preview.set_image(image, path)
         if not image.isNull():
-            self.status.setText("Toque na imagem para escolher uma cor.")
+            self.message("Toque na imagem para escolher uma cor.")
         elif path:
-            self.status.setText("Imagem indisponível. Abra o arquivo novamente.")
+            self.message("Imagem indisponível. Abra o arquivo novamente.")
         else:
-            self.status.setText("Escolha uma referência para esta categoria.")
+            self.message("Escolha uma referência para esta categoria.")
 
     def _open(self):
         index = self.category.currentIndex()
         path, _ = QFileDialog.getOpenFileName(
-            self, "Abrir referência", os.path.dirname(self._paths[index]),
-            "Imagens (*.png *.jpg *.jpeg *.webp)",
+            self, tr("Abrir referência"), os.path.dirname(self._paths[index]),
+            tr("Imagens (*.png *.jpg *.jpeg *.webp)"),
         )
         if not path:
             return
         image = self._read(path)
         if image.isNull():
-            self.status.setText("Não foi possível abrir a imagem.")
+            self.message("Não foi possível abrir a imagem.")
             return
         self._paths[index] = path
         Krita.instance().writeSetting("tracoguia", "ref%d" % index, path)
         self.preview.set_image(image, path)
-        self.status.setText("Toque na imagem para escolher uma cor.")
+        self.message("Toque na imagem para escolher uma cor.")
 
     def _picked(self, color):
-        self.status.setText("Cor selecionada  " + color.name().upper())
+        self.message("Cor selecionada  ", color.name().upper())
         self.picked.emit(color)

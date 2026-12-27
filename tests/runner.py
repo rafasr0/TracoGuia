@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt5.QtCore import QEventLoop, QPointF, QTimer
 from PyQt5.QtGui import QFontMetrics
 from PyQt5.QtWidgets import QAction
-from tracoguia import layers
+from tracoguia import i18n, layers
 from tracoguia import rig3d as rig, guides, clothes
 from tracoguia.editor import PoseEditor
 from tracoguia.panel import StudyDock, new_document
@@ -18,6 +18,9 @@ def data(doc, node):
     return bytes(node.pixelData(0, 0, doc.width(), doc.height()))
 
 
+# Os exemplos históricos abaixo verificam os rótulos originais em português.
+# A prova de idioma executa as duas interfaces e restaura o perfil do runner.
+i18n.set_language("pt_BR")
 doc = app.createDocument(900, 980, "Teste", "RGBA", "U8", "", 144.0)
 bg = doc.activeNode() or doc.rootNode().childNodes()[0]
 bg.setName("Meu traço")
@@ -95,6 +98,8 @@ def shot(widget, name):
     spin(45)
     assert widget.grab().save(str(Path("local", name + ".png").resolve()))
 
+runpy.run_path("tests/language_cases.py")["test"](app, log)
+runpy.run_path("tests/mouse_cases.py")["test"](log)
 runpy.run_path("tests/contacts.py")["test"](shot, log)
 runpy.run_path("tests/feet.py")["test"](shot, log)
 runpy.run_path("tests/floor_pose.py")["test"](app, shot, log)
@@ -115,7 +120,9 @@ panel = StudyDock()
 panel.resize(227, 620)
 spin()
 shot(panel, "painel")
-assert panel.quick.isVisibleTo(panel) and not panel.expand.isChecked()
+assert not panel.quick.isVisibleTo(panel) and not panel.expand.isChecked()
+assert panel.prepare_action.isVisible() and panel.new_button.isVisibleTo(panel)
+assert not panel.edit_button.isVisibleTo(panel)
 panel._quick(3)
 assert panel.expand.isChecked() and panel.checks["l_arm"].accessibleName() == "Braço esquerdo"
 panel._quick(1)
@@ -169,6 +176,9 @@ editor = PoseEditor(dict(guides.default(), top=2, bottom=1))
 editor.resize(813, 780)
 shot(editor, "editor")
 assert [editor.pages.tabText(i) for i in range(editor.pages.count())] == ["Pose", "Corpo", "Cena"]
+assert not editor.tools.isChecked() and editor.sidebar.isHidden()
+editor.tools.click()
+assert not editor.sidebar.isHidden()
 for page, (first, second) in enumerate(((editor.supports, editor.adjust),
                                         (editor.physique, editor.measure_section),
                                         (editor.arrange, editor.visual))):
@@ -805,10 +815,10 @@ def add_to_scene():
 QTimer.singleShot(100, add_to_scene)
 panel.edit_pose()
 doc.waitForDone()
-assert guide.visible() and panel.save_button.isEnabled()
-panel.expand.click()
+assert guide.visible() and panel.save_action.isEnabled()
+panel._quick(3)
 shot(panel, "hud-guia")
-panel.save_button.click()
+panel.save_action.trigger()
 doc.waitForDone()
 log("Cópia", panel.hint.text())
 assert not guide.visible() and len(group.childNodes()) == 6
@@ -819,7 +829,7 @@ panel._quick(1)
 doc.waitForDone()
 assert data(doc, frozen) == saved and data(doc, guide) != saved
 panel._toggle()
-panel.save_button.click()
+panel.save_action.trigger()
 doc.waitForDone()
 assert len(group.childNodes()) == 7 and any(n.name()=="Pose 02" for n in group.childNodes())
 assert not guide.visible()

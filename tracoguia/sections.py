@@ -1,6 +1,7 @@
 """Seções compactas para o painel e o editor. Seguem a paleta do Krita."""
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFontMetrics
+from .i18n import tr
 from PyQt5.QtWidgets import (
     QHBoxLayout, QLabel, QPushButton, QSizePolicy, QTabBar, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -57,7 +58,7 @@ class Section(QPushButton):
         labels.setContentsMargins(9, 2, 9, 2)
         labels.setSpacing(6)
         self.arrow = QLabel("▸")
-        title_label = QLabel(title)
+        self.title_label = title_label = QLabel(tr(title))
         font = self.font()
         font.setBold(True)
         title_label.setFont(font)
@@ -79,9 +80,13 @@ class Section(QPushButton):
         self.toggled.connect(self._reveal)
         self.summary("")
 
+    def refresh_title(self):
+        self.title_label.setText(tr(self.title))
+        self.summary(self.note.text())
+
     def summary(self, text):
         self.note.setText(text)
-        self.setAccessibleName((self.title + " " + text).strip())
+        self.setAccessibleName((self.title_label.text() + " " + text).strip())
 
     def _reveal(self, opened):
         if opened:

@@ -1,5 +1,7 @@
 """Traço Guia • Krita 5.3 / PyQt5."""
 from krita import DockWidgetFactory, DockWidgetFactoryBase, Extension, Krita
+from .i18n import tr
+from .language import PANEL_ACTION, settings
 from .panel import StudyDock
 
 
@@ -8,7 +10,8 @@ class OpenPanel(Extension):
         pass
 
     def createActions(self, window):
-        action = window.createAction("tracoguia_painel", "Traço Guia — Abrir painel", "tools/scripts")
+        action = window.createAction("tracoguia_painel", tr(PANEL_ACTION), "tools/scripts")
+        settings.bind_action(action)
         action.triggered.connect(self.reveal)
 
     @staticmethod

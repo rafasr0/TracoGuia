@@ -7,7 +7,7 @@ if __package__:
     from .test_anatomy import real, actor, BONDS
 else:
     from test_anatomy import real, actor, BONDS
-from _geometry import anatomy, body3d as v, collision, grounding, posture, proportions, rig3d
+from _geometry import anatomy, body3d as v, collision, grounding, i18n, posture, proportions, rig3d
 
 
 def study(p, sizes=None, **kwargs):
@@ -91,8 +91,11 @@ class GroundTests(unittest.TestCase):
             self.assertEqual(result[key], q[key])
         fixed = dict(m, pins=["r_ankle"])
         original = deepcopy(fixed)
-        with self.assertRaisesRegex(ValueError, "ponto fixo"):
-            settle(fixed)
+        self.addCleanup(i18n.set_language, i18n.current())
+        for language, message in (("pt_BR", "Tornozelo direito é um ponto fixo"), ("en", "Right ankle is locked")):
+            i18n.set_language(language)
+            with self.subTest(language=language), self.assertRaisesRegex(ValueError, message):
+                settle(fixed)
         self.assertEqual(fixed, original)
 
     def test_unpinned_feet_support_only_the_lower_one(self):
@@ -126,8 +129,11 @@ class GroundTests(unittest.TestCase):
     def test_lowering_a_figure_cannot_cross_another(self):
         first = study(rig3d.preset(), y=790, scale=75)
         other = study(rig3d.preset(), scale=65)
-        with self.assertRaisesRegex(ValueError, "colisão"):
-            grounding.settle([first, other], 0)
+        self.addCleanup(i18n.set_language, i18n.current())
+        for language, message in (("pt_BR", "colisão"), ("en", "collision")):
+            i18n.set_language(language)
+            with self.subTest(language=language), self.assertRaisesRegex(ValueError, message):
+                grounding.settle([first, other], 0)
         self.assertEqual(grounding.settle([first, other], 0, False), first["points"])
 
     def test_recover_old_grounded_pose(self):

@@ -1,17 +1,192 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Traço Guia</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>Traço Guia 0.17.0</title></head>
 <body>
-<h2>Traço Guia 0.16.0</h2>
+<h1><a name="english" id="english"></a>Traço Guia 0.17.0</h1>
+<p>English · <a href="#pt-br">Português (Brasil)</a></p>
+<p>Open <b>Settings → Dockers → Traço Guia</b> in Krita. The plugin starts in English. In <b>Guides</b>, click <b>⋯</b> and choose <b>Português (Brasil)</b> to switch. Select <b>Guias → ⋯ → English</b> to switch back. Your preference stays in your Krita profile.</p>
+<p>For a first pose, choose <b>Guides → New study → Edit 3D pose</b>. Select <b>Realistic</b> and <b>Starting pose → Hands and knees</b>. Drag the orange chest point down with the left mouse button. The elbows bend while the hands stay planted. Choose <b>Apply pose</b> and sketch on <b>My drawing</b>.</p>
+<h2 id="editor-controls">Editor controls</h2>
+<p>Open <strong>Guides</strong> in the Traço Guia panel. <strong>New study</strong> creates a new 1800 × 2520 px canvas with paper, a locked guide and a drawing layer. <strong>Use canvas</strong> adds a guide and a transparent drawing layer to the current canvas. If a full-body guide is already present, <strong>New study</strong> is in <strong>⋯</strong>. Use an 8-bit RGB/Alpha document at least 64 pixels wide and tall, up to 16 million pixels.</p>
+<p>Choose <strong>Edit 3D pose</strong> or <strong>Edit 3D scene</strong>. Use the top bar for starting poses, movement and camera views. <strong>Tools</strong> opens the <strong>Pose</strong>, <strong>Body</strong> and <strong>Scene</strong> tabs. Click <strong>Tools</strong> again to close the sidebar. The selected joint and its lock stay in the bottom bar.</p>
+<table cellspacing="3" cellpadding="3">
+<thead>
+<tr>
+<th>Action</th>
+<th>Mouse or keyboard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pose the figure</td>
+<td>Left-drag a dot. The selected point turns orange. Pick a hidden point by name in the bottom-left selector.</td>
+</tr>
+<tr>
+<td>Change the view</td>
+<td>Drag the background or use <strong>Choose view</strong>. Pick <strong>Front</strong>, <strong>Three-quarter</strong>, <strong>Side</strong>, <strong>Back</strong>, <strong>From above</strong> (high) or <strong>From below</strong> (low).</td>
+</tr>
+<tr>
+<td>Nudge a point</td>
+<td>Use the arrow keys with the editor canvas focused. Hold <strong>Shift</strong> for a larger step.</td>
+</tr>
+<tr>
+<td>Move a point forward or back</td>
+<td>Open <strong>Tools → Pose → Pose settings → Depth</strong>. Positive values move the point toward the front of the body. Check from the side.</td>
+</tr>
+<tr>
+<td>Lock or release a joint</td>
+<td>Right-click the dot, click the padlock, or press <strong>F</strong> with the editor canvas focused. A purple square marks a locked point.</td>
+</tr>
+<tr>
+<td>Undo or redo</td>
+<td><strong>Ctrl+Z</strong> or <strong>Ctrl+Shift+Z</strong> while the editor is open.</td>
+</tr>
+<tr>
+<td>Hide the controls</td>
+<td>Clear <strong>Tools → Scene → Camera and display → Show points</strong>. The points never appear on the guide layer.</td>
+</tr>
+<tr>
+<td>Use full screen</td>
+<td>Press <strong>F11</strong> to toggle full screen. <strong>Esc</strong> returns to the window.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Apply pose</strong> or <strong>Apply scene</strong> updates the guide. <strong>Cancel</strong> discards the current editor changes. The editor’s undo history ends when it closes. Save the drawing as a <strong>.kra</strong> file to keep the pose, camera and joint locks editable.</p>
+<h3 id="choosing-a-movement-mode">Choosing a movement mode</h3>
+<p>Use the movement selector in the top bar, initially labeled <strong>Articulated</strong>.</p>
+<ul>
+<li><strong>Articulated</strong> keeps limb lengths fixed while you exaggerate a gesture. Use <strong>Flip bend</strong> to change the bend of an elbow or knee.</li>
+<li><strong>Realistic</strong> adds approximate joint limits. A blue ring marks the joint that stopped moving. If an old pose has a reversed knee or elbow, select it and try <strong>Pose settings → Correct bend</strong>.</li>
+<li><strong>Free deform</strong> lets you stretch and separate segments. Switching back to Articulated keeps the current lengths. <strong>Pose settings → Repair pose</strong> reconnects the figure using its proportions and returns to Articulated.</li>
+</ul>
+<h3 id="moving-a-hand-without-moving-the-elbow">Moving a hand without moving the elbow</h3>
+<p>Right-click the elbow to lock it. In <strong>Articulated</strong>, drag the wrist to swing the forearm in an arc. Drag the hand tip to rotate just the palm. Right-click the elbow again to release it. <strong>Tools → Pose → Supports → Unlock all points</strong> clears all joint locks on the selected figure.</p>
+<p>A locked point stays in place relative to the figure as you pose it. Moving or turning the whole figure takes its locks with it. Use the separate hand and foot supports below to keep a limb planted while moving the torso.</p>
+<h2 id="feet-and-hands">Feet and hands</h2>
+<p>Under <strong>Tools → Pose → Supports</strong>, <strong>Pin feet</strong> and <strong>Pin hands</strong> work independently for each side. Side labels follow the front view and stay the same as the camera turns. Each figure has its own supports.</p>
+<p>Pinning keeps a foot where it already is when you move the hips, even if it is in the air. <strong>Feet on ground</strong> brings the feet to the floor. A right-click lock also prevents a direct drag on the locked point.</p>
+<h3 id="kick">Kick</h3>
+<ol>
+<li>Choose <strong>Starting pose → Standing</strong> and switch the movement selector to <strong>Realistic</strong>.</li>
+<li>Under <strong>Tools → Pose → Supports → Pin feet</strong>, leave only <strong>Left</strong> checked. A green ring marks the supporting ankle. If it is above the floor, choose <strong>Plant left foot</strong>.</li>
+<li>Set <strong>Choose view</strong> to <strong>Side</strong>. Drag the right <strong>ankle</strong> up and forward. Use the toe point to change the direction of the foot.</li>
+<li>Move the pelvis. The supporting knee bends and the free leg follows the hips. To swap sides, use <strong>Pose settings → Mirror pose</strong>.</li>
+</ol>
+<h3 id="kneeling">Kneeling</h3>
+<p>For a quick start, choose <strong>Starting pose → Kneeling</strong>. The preset uses the current body proportions and keeps the scene camera. Drag the waist to lean forward.</p>
+<p>To make the transition by hand, start standing in <strong>Realistic</strong>. Keep both feet pinned and use the side view. Drag the pelvis down and toward the face until the knees touch the grid. Click <strong>Feet on ground</strong> to fold the feet back. To stand up, lift the pelvis. When the editor flags a tucked foot, use <strong>Feet on ground</strong> again and continue lifting.</p>
+<h3 id="hands-and-knees">Hands and knees</h3>
+<p>Choose <strong>Starting pose → Hands and knees</strong>. The editor selects the chest. Pull the orange point down to bend the elbows.</p>
+<p>To build the pose from kneeling, lean the chest or waist forward in side view. Pull each wrist toward the grid. Pin the palms under <strong>Supports → Pin hands</strong> or choose <strong>Hands on ground</strong>. This places and pins the checked hands, or both hands if neither is checked. Release one hand to shift the weight.</p>
+<p>For a table pose, choose <strong>Tools → Pose → Supports → Hands on table</strong> and lower the chest. The elbows bend within reach. <strong>Show table</strong> toggles the table in the editor. For the drawing layer, use <strong>Selected parts → Guide lines → Support table</strong>.</p>
+<h2 id="characters-and-poses">Characters and poses</h2>
+<p>Save a <strong>character</strong> to reuse a specific build and outfit. Save a <strong>pose</strong> to put the same gesture on different characters. Both libraries live on your computer and save immediately, even if you later cancel a scene edit.</p>
+<h3 id="shape-a-character">Shape a character</h3>
+<p>Select the figure and open <strong>Tools → Body → Body type</strong>. Choose a neutral, masculine or feminine base. <strong>Height</strong> scales height from 25% to 200%. <strong>Body fat</strong> and <strong>Muscle</strong> change the silhouette from −100 to +100 relative to that base.</p>
+<p><strong>Body → Proportions</strong> lets you adjust 15 measurements. Move a slider or enter a percentage. Changes apply to both sides of the selected body.</p>
+<table cellspacing="3" cellpadding="3">
+<thead>
+<tr>
+<th>Region</th>
+<th>Measurements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Head and torso</strong></td>
+<td>Head size, neck and torso length, shoulder, chest, waist and hip width</td>
+</tr>
+<tr>
+<td><strong>Arms and hands</strong></td>
+<td>Upper arm and forearm length, arm width, hand size</td>
+</tr>
+<tr>
+<td><strong>Legs and feet</strong></td>
+<td>Thigh and shin length, leg width, foot size</td>
+</tr>
+</tbody>
+</table>
+<p>Try duplicating a character, then set <strong>Head</strong> to 140%, <strong>Shoulders</strong> to 85% and <strong>Torso</strong> to 90%. Orbit the pair to compare silhouettes. If a slider stops early, release the affected hand or foot support and try again.</p>
+<p><strong>Link lengths</strong> links the lengths of the two arm or leg segments for the next adjustment. <strong>Reset proportions</strong> resets all 15 measurements to 100% while keeping the current height and body type.</p>
+<h3 id="save-a-character">Save a character</h3>
+<ol>
+<li>Open <strong>Tools → Body → My mannequins</strong>. Enter a name and choose <strong>Save copy</strong>.</li>
+<li>In another drawing, open the same library and select the character. The preview starts standing. Check <strong>Use saved pose</strong> to restore the saved gesture.</li>
+<li>Choose <strong>Add to scene</strong> for an independent copy or <strong>Replace current</strong> to keep the selected figure’s position and rotation. The new copy starts without the previous scene’s table or point locks.</li>
+</ol>
+<h3 id="transfer-a-pose">Transfer a pose</h3>
+<ol>
+<li>Select the source figure. Open <strong>Tools → Pose → My poses</strong>, name the gesture and choose <strong>Save pose</strong>.</li>
+<li>Select the target character. Open <strong>My poses</strong> and preview the gesture from the front, side, back, three-quarter view or current scene camera. If <strong>Adjust arms</strong> appears, toggle it to compare the fit.</li>
+<li>Choose <strong>Apply pose</strong>. The character keeps its name, clothes, proportions, placement and facing direction. Check the hands and feet, confirm the editor changes and save the drawing as a <strong>.kra</strong> file.</li>
+</ol>
+<p>A transferred pose uses the target’s limb lengths. Shorter arms may land in a different place. Applying a pose releases hand supports and removes that figure’s table. A conflicting point lock can prevent the transfer.</p>
+<p>To back up the libraries, copy <code>tracoguia/manequins</code> and <code>tracoguia/poses</code> from Krita’s data folder. Hover over the message below the name field to see the path. Deleting a library entry leaves the copies in existing drawings intact.</p>
+<h2 id="group-scenes">Group scenes</h2>
+<p>For a group, try a wide canvas and choose <strong>Guides → Use canvas</strong>. Open <strong>Edit 3D pose</strong> and choose <strong>Tools → + Add</strong>. All figures now share a camera.</p>
+<ol>
+<li>Click a body or select its name. Only the selected figure shows its joint controls. With the points visible, drag the torso between the dots to slide that figure along the floor.</li>
+<li>Use <strong>Scene → Scene placement</strong> to move <strong>Sideways</strong>, change <strong>Distance</strong> or <strong>Elevation</strong>, and <strong>Turn body</strong>. This section also has <strong>Duplicate</strong> and <strong>Remove</strong>.</li>
+<li>Choose <strong>From above</strong> to space the group out. Put a seated figure in front and move the standing figures farther back. Switch to <strong>From below</strong> to see the group from a low angle. Drag the background to fine-tune the view.</li>
+<li>Choose <strong>Apply scene</strong>. To change a different figure’s clothing or guides, reopen <strong>Edit 3D scene</strong>, select that figure and apply. The guide opacity and perspective grid affect the whole group.</li>
+</ol>
+<p>The camera turns through 360° and tilts from −85° to +85°. The editor adjusts the framing to fit the group. Changing the angle updates the guide while your paint stays in place. Settle on a view before you ink.</p>
+<h2 id="drawing-guides">Drawing guides</h2>
+<p>Use the <strong>Guides</strong> panel to choose how much help you want. Lower <strong>Opacity</strong> to fade the lines. Sketch on <strong>My drawing</strong> and click the eye beside <strong>Opacity</strong> to check the silhouette.</p>
+<table cellspacing="3" cellpadding="3">
+<thead>
+<tr>
+<th>Option</th>
+<th>What appears on the guide layer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Full body</strong></td>
+<td>Full figure outlines</td>
+</tr>
+<tr>
+<td><strong>Simple skeleton</strong></td>
+<td>A simple skeleton for gesture drawing</td>
+</tr>
+<tr>
+<td><strong>Clothing only</strong></td>
+<td>Clothing outlines for the selected outfit</td>
+</tr>
+<tr>
+<td><strong>Selected parts</strong></td>
+<td>Just the parts you select under <strong>Selected parts → Guide lines</strong>, including individual arms and legs</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Clothing</strong> includes a tank top, T-shirt, long sleeves, jacket, swimsuit, dress, shorts, pants and two skirt lengths. The outlines follow the body. Folds and fabric movement are yours to draw.</p>
+<p><strong>Show floor</strong> displays a translucent grid and contact shadows in the editor. To include the grid in the guide, enable <strong>Selected parts → Guide lines → Perspective floor</strong>. The grid is off by default on the canvas.</p>
+<p>In <strong>Guides</strong>, open <strong>⋯</strong>. <strong>Save pose to layer</strong> or <strong>Save scene to layer</strong> stores a flat copy of the current view in the <strong>Scene guides</strong> group. Use <strong>Ctrl+T</strong> to transform that copy. It stays fixed when the camera moves. Hide the guide and any saved guide copies before exporting your artwork.</p>
+<p>In <strong>References</strong>, open local images and sample colors. In <strong>Brush</strong>, compare <strong>Basic</strong> and <strong>Stabilizer</strong> with your pen. Smoothing affects Krita’s freehand brush and may carry over to other documents.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong>A joint stops moving.</strong> A blue ring indicates a joint limit. An orange contact ring marks a collision. Check the hint in the bottom bar. Release conflicting point locks or hand and foot supports if needed.</li>
+<li><strong>A foot looks twisted.</strong> In <strong>Realistic</strong>, move the leg by the ankle. Rotate the toes using the tip. Check the side view and use <strong>Feet on ground</strong> to bring a foot back above the floor. <strong>Pose settings → Limit ankles</strong> tightens ankle limits while moving the leg or pelvis. Direct toe rotation stays limited in Realistic either way.</li>
+<li><strong>The arms will not cross.</strong> Move one wrist forward with <strong>Depth</strong>, bring it across the chest, then move the other arm a little higher or lower. Check from the side. <strong>Pose settings → Avoid collisions</strong> can be switched off for intentional overlaps.</li>
+<li><strong>Two surfaces overlap.</strong> Collision checks use approximate head, torso and limb shapes in Articulated and Realistic. They skip clothes and the table. Extreme proportions, transferred poses and joints can still overlap. The editor has 21 control points and no individual finger controls.</li>
+<li><strong>The guide stopped updating.</strong> The plugin protects manual changes to the guide pixels. Rename the edited guide layer, then choose <strong>Use canvas</strong> for a fresh one. Keep your artwork on <strong>My drawing</strong> or another paint layer.</li>
+</ul>
+<hr>
+<div lang="pt-BR">
+<h1><a name="pt-br" id="pt-br"></a>Traço Guia 0.17.0</h1>
+<p><a href="#english">English</a> · Português (Brasil)</p>
+<p>Abra <b>Settings → Dockers → Traço Guia</b> no Krita. O plugin começa em inglês. Em <b>Guides</b>, clique em <b>⋯</b> e escolha <b>Português (Brasil)</b>. Para voltar, use <b>Guias → ⋯ → English</b>. A mudança é imediata e fica salva no perfil do Krita.</p>
+<p>Com uma guia de corpo inteiro aberta, clique no olho ao lado de <b>Opacidade</b> para mostrar ou ocultar a guia. O menu <b>⋯</b> reúne as opções de idioma, <b>Novo estudo</b> e o comando para guardar uma cópia da pose ou cena em outra camada.</p>
 <p>Use <b>Novo estudo</b> para abrir um manequim inteiro ou <b>Usar tela</b> para criar uma guia e uma camada de pintura no desenho atual.</p>
 <h3>Editar pose 3D</h3>
-<p>Escolha o manequim no alto da janela. Abaixo da área de desenho, use <b>Escolher vista</b> ou arraste o fundo para girar a câmera. A dica acima de <b>Desfazer</b> acompanha a sua seleção.</p>
+<p>Na barra superior, escolha a pose inicial, o modo de movimento e a vista. Arraste um ponto com o botão esquerdo do mouse. Clique nele com o botão direito para fixar ou soltar. Arraste o fundo para girar a câmera.</p>
+<p>Na barra inferior, escolha uma articulação pelo nome ou use o cadeado ao lado dela. Clique em <b>Ferramentas</b> para abrir ou recolher a lateral com a lista de manequins, o botão <b>+ Adicionar</b> e as três abas.</p>
 <ul>
-<li><b>Pose</b> reúne movimento, articulações, apoios e poses salvas. Em <b>Ajustes da pose</b> ficam as colisões, a profundidade, o espelhamento e o reparo. Selecione o joelho ou o cotovelo para ajustar a dobra.</li>
+<li><b>Pose</b> reúne apoios e poses salvas. Em <b>Ajustes da pose</b> ficam as colisões, a profundidade, o espelhamento e o reparo. Selecione o joelho ou o cotovelo para ajustar a dobra.</li>
 <li><b>Corpo</b> reúne os manequins salvos, o tipo de corpo e as proporções.</li>
 <li><b>Cena</b> permite posicionar, duplicar e remover figuras. Abra <b>Câmera e exibição</b> para ajustar a vista, o piso e a visibilidade dos pontos.</li>
 </ul>
 <h3>Quatro apoios</h3>
-<p>Escolha <b>Pose → Movimento → Realista</b> e <b>Pose inicial → Quatro apoios</b>. Puxe o tórax para baixo. As mãos e os joelhos ficam no lugar e os cotovelos dobram.</p>
+<p>Na barra superior, escolha <b>Realista</b> e <b>Pose inicial → Quatro apoios</b>. Puxe o tórax para baixo. As mãos e os joelhos ficam no lugar e os cotovelos dobram.</p>
 <p>Se quiser montar o gesto, comece em <b>Pose inicial → De joelhos</b>.</p>
 <ol>
 <li>Em <b>Escolher vista → Perfil</b>, arraste a cintura ou o tórax para baixo. Com os dois pés fixos, abaixe a pélvis para recuar em direção aos calcanhares.</li>
@@ -19,7 +194,7 @@
 <li>Ajuste a altura do tronco, a posição dos cotovelos e a direção da cabeça. Para mudar o apoio, solte uma mão. Se as medidas impedirem o alcance, tente aproximar os ombros do piso.</li>
 </ol>
 <h3>De joelhos</h3>
-<p>Na aba <b>Pose</b>, escolha <b>Pose inicial → De joelhos</b>. Gire a câmera para ver as canelas de lado. Mova a cintura para inclinar o tronco.</p>
+<p>Na barra superior, escolha <b>Pose inicial → De joelhos</b>. Gire a câmera para ver as canelas de lado. Mova a cintura para inclinar o tronco.</p>
 <p>Para fazer o movimento à mão, comece com a pose <b>Em pé</b>, escolha <b>Realista</b> e deixe os dois pés fixos.</p>
 <ol>
 <li>Em <b>Escolher vista</b>, use <b>Perfil</b>. Puxe a <b>pélvis</b> para baixo e para a frente, na direção do rosto, até os joelhos encostarem no piso.</li>
@@ -28,15 +203,15 @@
 </ol>
 <h3>Chute com um pé apoiado</h3>
 <ol>
-<li>Em <b>Pose → Movimento</b>, escolha <b>Realista</b>. Abra <b>Apoios</b>. Na linha <b>Fixar pés</b>, deixe marcado apenas <b>Esq.</b> para chutar com a perna direita.</li>
+<li>Na barra superior, escolha <b>Realista</b>. Abra <b>Ferramentas → Pose → Apoios</b>. Na linha <b>Fixar pés</b>, deixe marcado apenas <b>Esq.</b> para chutar com a perna direita.</li>
 <li>O anel verde identifica o tornozelo de apoio. Se o pé estiver no ar, clique em <b>Apoiar pé esquerdo</b>.</li>
 <li>Em <b>Escolher vista</b>, use <b>Perfil</b>. Selecione o <b>tornozelo direito</b> na lista de articulações e arraste o ponto laranja para cima e para a frente.</li>
 <li>Arraste a pélvis para baixo. O joelho de apoio dobra e a perna livre acompanha a bacia. Para inverter os lados, use <b>Ajustes da pose → Espelhar pose</b>.</li>
 </ol>
-<p>Os lados seguem a vista frontal, mesmo quando você gira a câmera. Marcar uma caixa mantém o pé na posição atual ao mover a bacia. Arrastar o próprio pé redefine o apoio. Para impedir isso, selecione o ponto e marque <b>Fixar ponto</b>. Cada manequim guarda os seus apoios no KRA.</p>
+<p>Os lados seguem a vista frontal, mesmo quando você gira a câmera. Marcar uma caixa mantém o pé na posição atual ao mover a bacia. Arrastar o próprio pé redefine o apoio. Para impedir isso, clique com o botão direito no ponto. Cada manequim guarda os seus apoios no KRA.</p>
 <h3>Minhas poses</h3>
 <ol>
-<li>No editor 3D, selecione o manequim que já está na pose desejada. Abra <b>Pose → Minhas poses</b>, dê um nome e clique em <b>Salvar pose</b>. O gesto fica disponível em todos os desenhos, mesmo que você cancele a edição da cena.</li>
+<li>No editor 3D, selecione o manequim que já está na pose desejada. Abra <b>Ferramentas → Pose → Minhas poses</b>, dê um nome e clique em <b>Salvar pose</b>. O gesto fica disponível em todos os desenhos, mesmo que você cancele a edição da cena.</li>
 <li>Escolha o próximo manequim e abra <b>Minhas poses</b>. Selecione o nome do gesto. Use o seletor de vista para ver o resultado de vários ângulos sem girar a câmera da cena.</li>
 <li>Se os braços entrarem no tronco, a prévia pode oferecer <b>Ajustar braços</b>. Desmarque para comparar com o gesto original. Confira mãos e pés, especialmente ao trocar de corpo.</li>
 <li>Clique em <b>Aplicar pose</b>. O personagem mantém corpo, medidas, roupa, posição e giro na cena. Os membros seguem o gesto usando os comprimentos do personagem atual. Se uma trava impedir a troca, solte o ponto em <b>Apoios</b>. A troca retira a mesa e solta os apoios das mãos desse manequim.</li>
@@ -44,10 +219,10 @@
 </ol>
 <p>Os arquivos de pose ficam na pasta <b>tracoguia/poses</b> dos dados do Krita. Passe o cursor sobre a mensagem abaixo do nome para ver o caminho. Excluir uma pose da biblioteca preserva as figuras dos desenhos salvos.</p>
 <h3>Modo Realista</h3>
-<p>Em <b>Pose → Movimento</b>, troque <b>Articulado</b> por <b>Realista</b>. Mova os pulsos para dobrar os braços e os tornozelos para dobrar as pernas. A palma livre acompanha o antebraço e o pé acompanha a canela quando você o levanta. O editor limita as dobras, o giro do tronco, as inclinações e os movimentos das extremidades.</p>
-<p>Um <b>anel azul</b> indica a articulação no limite. Confira a dica acima de <b>Desfazer</b>. Os limites são aproximados e valem para os movimentos. Ao mudar de modo, a pose atual continua igual. Se já houver uma dobra invertida, selecione o cotovelo ou o joelho e experimente <b>Corrigir dobra</b>. Use <b>Articulado</b> para exagerar o gesto ou <b>Livre (deformar)</b> para esticar os segmentos.</p>
+<p>Na barra superior, troque <b>Articulado</b> por <b>Realista</b>. Mova os pulsos para dobrar os braços e os tornozelos para dobrar as pernas. A palma livre acompanha o antebraço e o pé acompanha a canela quando você o levanta. O editor limita as dobras, o giro do tronco, as inclinações e os movimentos das extremidades.</p>
+<p>Um <b>anel azul</b> indica a articulação no limite. Confira a dica na barra inferior. Os limites são aproximados e valem para os movimentos. Ao mudar de modo, a pose atual continua igual. Se já houver uma dobra invertida, selecione o cotovelo ou o joelho e experimente <b>Corrigir dobra</b>. Use <b>Articulado</b> para exagerar o gesto ou <b>Livre (deformar)</b> para esticar os segmentos.</p>
 <p>Para recuar a perna, arraste o <b>tornozelo</b>. Use a <b>ponta do pé</b> para mudar a direção dos dedos. O limite do giro acompanha o joelho e a bacia, mesmo ao agachar. Ao arrastar a ponta ou o tornozelo, a sola desliza no piso mesmo com os pés soltos e a grade oculta. Se o tornozelo já estiver abaixo da grade, suba a perna ou use <b>Pés no chão</b> antes de girar a ponta.</p>
-<p>O ângulo do tornozelo tem folga ao mover a perna ou a bacia. Para usar o limite mais rígido, marque <b>Pose → Ajustes da pose → Limitar tornozelos</b>. A ponta do pé continua com giro limitado no modo <b>Realista</b>, mesmo ao levantar e encostar a caneta de novo. Se a ponta encobrir o tornozelo, gire a câmera para ver o pé de lado.</p>
+<p>O ângulo do tornozelo tem folga ao mover a perna ou a bacia. Para usar o limite mais rígido, marque <b>Pose → Ajustes da pose → Limitar tornozelos</b>. A ponta do pé continua com giro limitado no modo <b>Realista</b>, mesmo ao soltar o botão do mouse e arrastar de novo. Se a ponta encobrir o tornozelo, gire a câmera para ver o pé de lado.</p>
 <p>Após aplicar a pose, o painel lembra o modo <b>Realista</b> e a opção <b>Limitar tornozelos</b> durante a sessão. É possível desligar a proteção contra colisões e manter os limites de movimento.</p>
 <p>Em <b>Apoios</b>, marque os dois lados de <b>Fixar pés</b> e clique em <b>Pés no chão</b> para assentar as duas solas. No modo Realista, o editor ajusta a direção dos pés e verifica as dobras de joelhos e tornozelos. Pode aproximar o pé do quadril se faltar alcance. Com a fixação desmarcada, o botão apoia o pé mais baixo e permite que o outro fique no ar. Se uma trava ou uma colisão impedir o apoio, a pose continua intacta.</p>
 <h3>Evitar colisões</h3>
@@ -55,16 +230,16 @@
 <p>Para cruzar os braços, leve um pulso para a frente em <b>Profundidade</b> e arraste-o diante do peito. O cotovelo livre pode girar um pouco para abrir espaço. Passe o outro braço por cima ou por baixo e ajuste as pontas das mãos. Confira de perfil.</p>
 <p>O teste usa volumes aproximados da cabeça, do tronco e dos membros. Ele permite sobreposições na imagem se houver espaço em profundidade. Ainda podem ocorrer interseções perto das articulações, em poses extremas e ao mudar as medidas ou carregar uma pose. Roupa e mesa ficam fora desse cálculo. O apoio das solas no piso tem controle próprio em <b>Realista</b>. Para sobrepor os corpos de propósito, desmarque <b>Evitar colisões</b>. A proteção fica suspensa no modo <b>Livre (deformar)</b>.</p>
 <h3>Meus manequins</h3>
-<p>Abra o editor de pose ou cena 3D. Selecione a figura e clique em <b>Corpo → Meus manequins</b>. Digite um nome e use <b>Salvar cópia</b>. A biblioteca guarda corpo, medidas, roupa e pose no computador. A gravação é imediata, mesmo se cancelar a edição da cena depois. Para salvar uma variação, escolha outro nome.</p>
+<p>Abra o editor de pose ou cena 3D. Selecione a figura e clique em <b>Ferramentas → Corpo → Meus manequins</b>. Digite um nome e use <b>Salvar cópia</b>. A biblioteca guarda corpo, medidas, roupa e pose no computador. A gravação é imediata, mesmo se cancelar a edição da cena depois. Para salvar uma variação, escolha outro nome.</p>
 <p>No outro desenho, abra <b>Meus manequins</b>, selecione o nome e confira a prévia. A cópia começa em pé. Marque <b>Usar pose salva</b> para trazer a pose original. Clique em <b>Adicionar à cena</b> ou <b>Substituir atual</b>. A substituição mantém a posição e a rotação da figura da cena. O novo corpo entra sem travas ou mesa e pode ser editado sem alterar a cópia guardada.</p>
 <p>Para descobrir onde fica a biblioteca, passe o cursor sobre a mensagem abaixo do nome. Cada manequim é um arquivo JSON. Excluir um da biblioteca exige confirmação e mantém os personagens dos desenhos já salvos.</p>
 <h3>Fixar um ponto</h3>
-<p><b>Clique com o botão direito em uma articulação</b> para fixá-la. O quadrado roxo indica a trava. Clique de novo com o botão direito no mesmo ponto para soltá-lo. Na Wacom, use o botão lateral configurado como clique direito. A aba atual permanece aberta.</p>
-<p>Experimente fixar o cotovelo e arrastar o pulso do mesmo braço com a ponta da caneta ou o botão esquerdo. Em <b>Articulado</b>, o antebraço gira em arco ao redor do cotovelo. A ponta da mão gira a palma. Experimente fazer o mesmo com joelho e tornozelo.</p>
-<p>Com o foco no manequim, <b>F</b> alterna a trava do ponto selecionado. O controle <b>Fixar ponto</b> na aba <b>Pose</b> faz o mesmo. Use <b>Ctrl+Z</b> para desfazer. Em <b>Apoios → Soltar pontos fixos</b>, libere todos os pontos do manequim selecionado. Os apoios de mãos e pés são independentes. Uma mudança incompatível com os pontos fixos pode parar no limite ou ser bloqueada.</p>
+<p><b>Clique com o botão direito em uma articulação</b> para fixá-la. O quadrado roxo indica a trava. Clique de novo com o botão direito no mesmo ponto para soltá-lo. A trava funciona com a lateral aberta ou fechada.</p>
+<p>Experimente fixar o cotovelo e arrastar o pulso do mesmo braço com o botão esquerdo do mouse. Em <b>Articulado</b>, o antebraço gira em arco ao redor do cotovelo. A ponta da mão gira a palma. Experimente fazer o mesmo com joelho e tornozelo.</p>
+<p>Com o foco no manequim, <b>F</b> alterna a trava do ponto selecionado. O cadeado na barra inferior faz o mesmo. Use <b>Ctrl+Z</b> para desfazer. Em <b>Apoios → Soltar pontos fixos</b>, libere todos os pontos do manequim selecionado. Os apoios de mãos e pés são independentes. Uma mudança incompatível com os pontos fixos pode parar no limite ou ser bloqueada.</p>
 <p>As travas protegem a posição durante a articulação. Elas acompanham a figura quando você move, gira ou redimensiona o corpo inteiro. Salve em KRA para manter as travas da cena. Os quadrados não aparecem no desenho.</p>
 <h3>Ajustar as proporções de uma figura</h3>
-<p>Selecione o manequim no editor e abra <b>Corpo → Proporções</b>. Escolha uma região e arraste o controle ou digite a porcentagem à direita. O valor 100% recupera a medida original. Os lados direito e esquerdo mudam juntos.</p>
+<p>Selecione o manequim no editor e abra <b>Ferramentas → Corpo → Proporções</b>. Escolha uma região e arraste o controle ou digite a porcentagem à direita. O valor 100% recupera a medida original. Os lados direito e esquerdo mudam juntos.</p>
 <ul>
 <li><b>Cabeça e tronco</b> inclui o tamanho da cabeça, o comprimento do pescoço e do tronco e as larguras de ombros, tórax, cintura e quadril.</li>
 <li><b>Braços e mãos</b> controla os comprimentos do braço e antebraço, a largura dos braços e o tamanho das mãos.</li>
@@ -73,7 +248,7 @@
 <p>Marque <b>Vincular comprimentos</b> para que o próximo ajuste aplique o mesmo percentual aos dois segmentos. No modo articulado, os pulsos ou tornozelos fixos podem limitar um ajuste. Se necessário, solte o apoio em <b>Apoios</b> ou mude a pose. A ponta da mão ou do pé se desloca ao mudar o tamanho da própria extremidade.</p>
 <p><b>Restaurar proporções</b> volta todas as medidas a 100% sem mudar o tipo de corpo. Use <b>Ctrl+Z</b> para desfazer. As medidas acompanham a figura na troca de pose, na duplicação e ao salvar em KRA.</p>
 <h3>Ajustar o tipo de corpo</h3>
-<p>Selecione um manequim no editor. Em <b>Corpo → Tipo de corpo</b>, escolha a base neutra, masculina ou feminina. A pose continua igual ao trocar de base.</p>
+<p>Selecione um manequim no editor. Em <b>Ferramentas → Corpo → Tipo de corpo</b>, escolha a base neutra, masculina ou feminina. A pose continua igual ao trocar de base.</p>
 <ul>
 <li><b>Altura</b> muda o tamanho proporcional de 25% a 200%, mantendo o apoio no chão e a elevação. A câmera enquadra a cena. Para comparar alturas, use a grade ou outro manequim.</li>
 <li><b>Gordura</b> ajusta o volume do abdômen, da cintura, do quadril e dos membros. Para um corpo mais magro, mova o controle para a esquerda.</li>
@@ -82,13 +257,13 @@
 <p>Gordura e musculatura variam de −100 a +100 em relação à base. Experimente duplicar uma figura e ajustar um controle de cada vez. <b>Restaurar corpo</b> recupera o corpo neutro a 100% sem perder a pose nem os apoios. As roupas acompanham os volumes, mas podem se sobrepor em poses extremas. Aplique e salve em KRA para conservar os ajustes.</p>
 <h3>Montar uma cena com vários manequins</h3>
 <ol>
-<li>Abra <b>Guias → Editar pose 3D</b> e toque em <b>+ Adicionar</b>. Para continuar uma cena que já tem várias figuras, use <b>Editar cena 3D</b>.</li>
-<li>Toque no corpo que deseja editar ou escolha o nome na lista. Só ele mostra os pontos. Com os pontos visíveis, arraste o tronco entre eles para mover a figura no chão. Arraste uma bolinha para mudar a pose.</li>
+<li>Abra <b>Guias → Editar pose 3D</b> e clique em <b>Ferramentas → + Adicionar</b>. Para continuar uma cena que já tem várias figuras, use <b>Editar cena 3D</b>.</li>
+<li>Clique no corpo que deseja editar ou escolha o nome na lista. Só ele mostra os pontos. Com os pontos visíveis, arraste o tronco entre eles para mover a figura no chão. Arraste uma bolinha para mudar a pose.</li>
 <li>Em <b>Cena → Posição na cena</b>, ajuste <b>Lado</b>, <b>Distância</b>, <b>Elevação</b> e <b>Girar corpo</b>. Use <b>Duplicar</b> para partir da mesma pose ou <b>Remover</b> para tirar a figura selecionada. Ctrl+Z desfaz a mudança.</li>
 <li>Arraste o fundo para girar a câmera de todos. Use a vista <b>De cima</b> para conferir o espaço entre os corpos. A grade do chão é comum. As mesas são referências visuais e podem atravessar as figuras.</li>
 <li>Confirme em <b>Aplicar cena</b>. No painel, <b>Traços-guia</b> e <b>Roupa</b> ajustam a figura selecionada. Para trocar de figura, abra o editor, selecione outra e aplique.</li>
 </ol>
-<p>Desenhe em <b>Meu traço</b> e salve em KRA para continuar editando a cena. A câmera atualiza a guia e mantém a pintura no lugar. <b>Guardar cena em camada</b> cria uma cópia 2D de toda a vista no grupo <b>Guias da cena</b>. As cópias ficam paradas quando a câmera gira.</p>
+<p>Desenhe em <b>Meu traço</b> e salve em KRA para continuar editando a cena. A câmera atualiza a guia e mantém a pintura no lugar. <b>Guias → ⋯ → Guardar cena em camada</b> cria uma cópia 2D de toda a vista no grupo <b>Guias da cena</b>. As cópias ficam paradas quando a câmera gira.</p>
 <p>No exercício 2D <b>Cena em quatro figuras.kra</b>, use <b>Próxima</b> e <b>Anterior</b> na aba <b>Guias</b> para estudar a composição por etapas.</p>
 <h3>Montar uma pose</h3>
 <ol>
@@ -97,7 +272,7 @@
 <li>O piso cinza acompanha a câmera. As sombras do corpo inteiro ficam mais definidas perto dos pontos de apoio e mais suaves nas partes altas. Desmarque <b>Mostrar chão</b> para escondê-lo no editor. O piso fica na altura inicial ao levantar os pés e permite poses no ar. <b>Pés no chão</b> ajusta as duas solas quando a fixação está ativa. Com a fixação desligada, o botão busca o primeiro apoio e permite que o outro pé fique no ar.</li>
 <li>Para apoiar as duas mãos, use <b>Articulado</b> e clique em <b>Apoios → Apoiar na mesa</b>. O editor seleciona o tórax. Puxe a bolinha laranja para baixo e observe os cotovelos. Com os pés fixos, os joelhos também se dobram. Arraste a cintura para inclinar o tronco.</li>
 <li>Em <b>Fixar mãos</b>, marque só <b>Esq.</b> ou <b>Dir.</b> para apoiar um lado. Marcar a caixa mantém a posição atual. O botão <b>Apoiar na mesa</b> posiciona as mãos marcadas, ou ambas se nenhuma estiver marcada. O círculo duplo indica um pulso fixo. Arrastar diretamente o pulso, a mão ou o cotovelo redefine o apoio. O tronco para quando um dos braços atinge o limite de alcance.</li>
-<li>Desmarque <b>Mostrar mesa</b> para ocultar o tampo no editor. Para incluí-lo na camada de construção, marque <b>Traços-guia → Mesa de apoio</b>. Essa opção aparece depois de aplicar uma pose com mesa. A mesa é uma referência visual, sem colisões. As mãos também podem ser fixadas sem criar uma mesa.</li>
+<li>Desmarque <b>Mostrar mesa</b> para ocultar o tampo no editor. Para incluí-lo na camada de construção, marque <b>Partes escolhidas → Traços-guia → Mesa de apoio</b>. Essa opção aparece depois de aplicar uma pose com mesa. A mesa é uma referência visual, sem colisões. As mãos também podem ser fixadas sem criar uma mesa.</li>
 <li>Para agachar, use a pose <b>Em pé</b> e deixe os dois lados de <b>Fixar pés</b> marcados. Arraste o ponto central da pélvis para baixo. Os dois joelhos dobram dentro do alcance das pernas. Na vista de perfil, experimente arrastar para baixo e para trás. Use os pontos laterais para inclinar a bacia. A fixação mantém os pés onde foram colocados, inclusive quando um está levantado. Para reposicionar um pé, mova o tornozelo ou a ponta diretamente.</li>
 <li>Em <b>Articulado</b>, arraste o pulso para dobrar o cotovelo ou o tornozelo para dobrar o joelho. Gire os membros pelos cotovelos e joelhos. As extremidades das mãos e dos pés ajustam a direção. Use <b>Inverter dobra</b> para trocar o lado da articulação. A cabeça gira no pescoço. Mover o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. Para deslocar o corpo inteiro, solte as mãos e os pés e arraste a pélvis. Os comprimentos permanecem iguais aos do início do gesto.</li>
 <li>Em <b>Livre (deformar)</b>, cada ponto se move sozinho e os membros podem se separar. Para recuperar uma pose deformada, clique em <b>Reparar pose</b>. O editor volta ao modo Articulado e usa as proporções escolhidas. A direção dos membros pode mudar. Use <b>Desfazer</b> para voltar à pose anterior.</li>
@@ -105,9 +280,10 @@
 <li>Use <b>Desfazer</b> e <b>Refazer</b> dentro do editor. Para ver o gesto sem os volumes, marque <b>Ver só a estrutura</b>. <b>Aplicar pose</b> atualiza somente a guia. <b>Cancelar</b> preserva a pose da tela.</li>
 </ol>
 <h3>Controlar os traços-guia</h3>
-<p>Na aba <b>Guias</b>, troque <b>Corpo inteiro</b> por <b>Estrutura simples</b>. Abra <b>Traços-guia</b> e marque só os volumes de que precisa. Escolha braços e pernas por lado. Para incluir o piso na camada de construção, marque <b>Chão em perspectiva</b> nessa lista. Essa opção é independente de <b>Mostrar chão</b> no editor. <b>Corpo inteiro</b> restaura os volumes. <b>Só roupa</b> oculta as formas do corpo.</p>
+<p>Na aba <b>Guias</b>, troque <b>Corpo inteiro</b> por <b>Estrutura simples</b>. Para personalizar a guia, abra <b>Partes escolhidas → Traços-guia</b> e marque só os volumes de que precisa. Escolha braços e pernas por lado. Para incluir o piso na camada de construção, marque <b>Chão em perspectiva</b> nessa lista. Essa opção é independente de <b>Mostrar chão</b> no editor. <b>Corpo inteiro</b> restaura os volumes. <b>Só roupa</b> oculta as formas do corpo.</p>
 <p>Em <b>Roupa</b>, escolha uma peça superior e uma inferior. Maiô e vestido são peças únicas. As linhas verdes sugerem cortes e costuras. Em poses de grande torção, ajuste as sobreposições com seu traço. Para outras roupas, consulte uma imagem no espaço <b>Roupa</b> da aba <b>Referências</b>.</p>
 <h3>Desenhar</h3>
 <p>Desenhe na camada <b>Meu traço</b>. Em <b>Pincel</b>, escolha uma cor e compare <b>Básica</b> com <b>Estabilizador</b>. Se a linha demorar a acompanhar a ponta, volte à básica. Em <b>Referências</b>, toque numa imagem para colher uma cor.</p>
 <p>Antes de exportar, oculte a guia e o grupo <b>Guias da cena</b> quando existir. Salve em KRA para manter a câmera, a pose e as guias. O editor trabalha em 3D e projeta traços 2D na camada de construção. O arquivo da versão 0.1 mantém os controles de busto. Para experimentar o novo manequim a partir dele, clique em <b>Novo estudo</b>.</p>
+</div>
 </body></html>

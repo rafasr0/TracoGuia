@@ -6,6 +6,7 @@ da projeção. Não há marcadores de torção no antebraço nem nos dedos.
 from math import acos, asin, degrees, sqrt
 from typing import NamedTuple
 
+from .i18n import tr
 from . import body3d as v, rig3d
 
 
@@ -329,32 +330,32 @@ def follow_tip(original, points, end, floor, size=1., support=False):
 
 def hint(limit):
     key = limit.joint
-    name = rig3d.LABELS[key]
+    name = tr(rig3d.LABELS[key])
     if limit.reason == "projeção":
-        return "Limite do giro na tela. Para ver o pé de lado, gire a câmera. Para ajoelhar, escolha Pose inicial → De joelhos."
+        return tr("Limite do giro na tela. Para ver o pé de lado, gire a câmera. Para ajoelhar, escolha Pose inicial → De joelhos.")
     if limit.reason == "apoio":
-        return "Pé recolhido. Use Pés no chão para alinhar os dedos antes de levantar mais a bacia."
+        return tr("Pé recolhido. Use Pés no chão para alinhar os dedos antes de levantar mais a bacia.")
     if limit.reason == "submerso":
-        return "Tornozelo abaixo da grade. Use Pés no chão ou suba o tornozelo antes de girar a ponta."
+        return tr("Tornozelo abaixo da grade. Use Pés no chão ou suba o tornozelo antes de girar a ponta.")
     if limit.reason == "piso":
         if key.endswith("knee"):
-            return name + " no chão. Use Pés no chão para recolher os pés."
+            return name + tr(" no chão. Use Pés no chão para recolher os pés.")
         if key.endswith("ankle"):
-            return name + " no chão. Levante o tornozelo para apontar o pé para baixo."
+            return name + tr(" no chão. Levante o tornozelo para apontar o pé para baixo.")
         if key.endswith(("wrist", "hand")):
-            return name + " no chão. Em Apoios, fixe a mão para dobrar o cotovelo ao baixar o tronco."
-        return name + " no chão. Mova o ponto para o lado ou para cima."
+            return name + tr(" no chão. Em Apoios, fixe a mão para dobrar o cotovelo ao baixar o tronco.")
+        return name + tr(" no chão. Mova o ponto para o lado ou para cima.")
     if key.endswith("ankle") and limit.reason in ("giro", "alinhamento", "direção"):
-        return name + " no limite do giro. Para recuar a perna, arraste o tornozelo."
+        return name + tr(" no limite do giro. Para recuar a perna, arraste o tornozelo.")
     if limit.reason == "sentido da dobra":
-        tip = "Mova o tornozelo para dobrar o joelho." if key.endswith("knee") else "Mova o pulso para dobrar o cotovelo."
-        return name + " no limite da dobra. " + tip
+        tip = tr("Mova o tornozelo para dobrar o joelho.") if key.endswith("knee") else tr("Mova o pulso para dobrar o cotovelo.")
+        return name + tr(" no limite da dobra. ") + tip
     if key.endswith(("wrist", "ankle")):
-        tip = "Ajuste a ponta da mão." if key.endswith("wrist") else "Ajuste a ponta do pé."
+        tip = tr("Ajuste a ponta da mão.") if key.endswith("wrist") else tr("Ajuste a ponta do pé.")
     elif key.endswith(("elbow", "knee")):
-        tip = "Afaste o pulso do ombro." if key.endswith("elbow") else "Afaste o tornozelo do quadril."
+        tip = tr("Afaste o pulso do ombro.") if key.endswith("elbow") else tr("Afaste o tornozelo do quadril.")
     elif key in ("neck", "head", "chest", "waist", "pelvis"):
-        tip = "Distribua o movimento pelo tronco."
+        tip = tr("Distribua o movimento pelo tronco.")
     else:
-        tip = "Tente outra direção."
-    return "%s no limite de %s. %s" % (name, limit.reason, tip)
+        tip = tr("Tente outra direção.")
+    return tr("%s no limite de %s. %s") % (name, tr(limit.reason), tip)

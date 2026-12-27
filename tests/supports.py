@@ -73,6 +73,10 @@ def compact(shot):
     e.resize(780, 640)
     e.setAttribute(Qt.WA_DontShowOnScreen)
     e.show()
+    e.grab()
+    initial = e.board.width()
+    assert e.sidebar.isHidden()
+    e.tools.click()
     for i, last in enumerate((e.adjust, e.reset_measures, e.visual)):
         e.pages.setCurrentIndex(i)
         if i == 1:
@@ -81,7 +85,8 @@ def compact(shot):
         area = e.pages.currentWidget()
         assert area.horizontalScrollBar().maximum() == 0
         assert last.isVisible() and e.apply_btn.isVisible() and e.undo_btn.isVisible()
-        assert e.views.geometry().right() < e.instructions.geometry().left()
+        assert e.views.geometry().right() < e.undo_btn.geometry().left()
+        assert e.board.width() < initial and e.tools.isChecked()
         # Com fontes maiores a rolagem vertical mantém a última ação acessível.
         area.ensureWidgetVisible(last, 0, 0)
         pos = last.mapTo(area.viewport(), last.rect().bottomRight())
@@ -98,6 +103,7 @@ def test(app, shot, log):
         e.resize(830, 780)
         e.setAttribute(Qt.WA_DontShowOnScreen)
         e.show()
+        e.tools.click()
         b = e.board
         check_controls(e, both)
         assert e.supports.isChecked() and e.foot_checks[side].isVisible()

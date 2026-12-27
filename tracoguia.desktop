@@ -5,4 +5,5 @@ X-KDE-Library=tracoguia
 X-Python-2-Compatible=false
 X-Krita-Manual=Manual.html
 Name=Traço Guia
-Comment=Estudo de pose com guias ajustáveis, referências e suavização do pincel.
+Comment=Pose 3D figures and draw with adjustable guides, references and brush smoothing.
+Comment[pt_BR]=Estudo de pose com guias ajustáveis, referências e suavização do pincel.

@@ -1,6 +1,7 @@
 """Corpos independentes em coordenadas locais, uma câmera e um plano de chão."""
 from math import cos, hypot, isfinite, radians, sin
 
+from .i18n import tr, variants
 from . import body3d, floor3d, proportions, render3d
 from .camera import Camera, _extent
 from .space3d import FLOOR, Transform
@@ -19,7 +20,7 @@ FIELDS = ("points", "parts", "top", "bottom", "pin_feet", "support_foot", "pin_h
 
 def model(config, index=0):
     data = {key: config[key] for key in FIELDS if key in config}
-    data["name"] = config.get("name", "Manequim %d" % (index + 1))
+    data["name"] = config.get("name", tr("Manequim %d") % (index + 1))
     for field in LIMITS:
         data[field] = config.get(field, 0)
     data.update({key: config[key] for key in TRAITS if key in config})
@@ -102,7 +103,8 @@ def pack(models, active, yaw, pitch, show_floor=True, frame=None):
     if frame is not None:
         data["frame"] = frame
     # Nome e travas também persistem no estudo individual. Não mudam a projeção.
-    if needs_scene(models) or models[0].get("pins") or models[0]["name"] != "Manequim 1":
+    defaults = {name % 1 for name in variants("Manequim %d")}
+    if needs_scene(models) or models[0].get("pins") or models[0]["name"] not in defaults:
         data["scene"] = dict(models=models, active=active)
     return data
 

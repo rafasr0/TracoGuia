@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (
     QAbstractSpinBox, QCheckBox, QHBoxLayout, QLabel, QSlider, QSpinBox, QVBoxLayout, QWidget,
 )
 
+from .i18n import tr
 from .scene3d import MEASURES
 from .sections import Section
 
@@ -36,24 +37,25 @@ PAIRS = (("upper_arm", "forearm"), ("thigh", "shin"))
 
 
 def build(editor, side, group, menu, action):
-    section = editor.measure_section = Section(side, "Proporções", group)
+    section = editor.measure_section = Section(side, tr("Proporções"), group)
     section.box.setSpacing(5)
-    choices = editor.measure_group = menu("Região do corpo")
+    choices = editor.measure_group = menu(tr("Região do corpo"))
     section.box.addWidget(choices)
     editor.measures, editor.measure_links = {}, {}
     pages = []
     for title, controls in GROUPS:
-        choices.addItem(title)
+        choices.addItem(tr(title))
         page = QWidget()
         pages.append(page)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
         for key, name, tip in controls:
+            name, tip = tr(name), tr(tip)
             row = QHBoxLayout()
             row.setSpacing(4)
             caption = QLabel(name)
-            caption.setMinimumWidth(caption.fontMetrics().horizontalAdvance("Antebraço"))
+            caption.setMinimumWidth(caption.fontMetrics().horizontalAdvance(tr("Antebraço")))
             row.addWidget(caption)
             slider = QSlider(Qt.Horizontal)
             slider.setFocusPolicy(Qt.StrongFocus)
@@ -71,15 +73,15 @@ def build(editor, side, group, menu, action):
                 widget.setRange(*MEASURES[key])
                 widget.setValue(100)
                 widget.setAccessibleName(tip)
-                widget.setToolTip(tip + ". Digite a porcentagem no campo à direita.")
+                widget.setToolTip(tip + tr(". Digite a porcentagem no campo à direita."))
                 widget.valueChanged.connect(lambda value, k=key: editor.change_measure(k, value))
             slider.sliderPressed.connect(editor.start_position)
             slider.sliderReleased.connect(editor.finish_position)
             editor.measures[key] = slider, field
             layout.addLayout(row)
         if controls[0][0] in ("upper_arm", "thigh"):
-            link = QCheckBox("Vincular comprimentos")
-            link.setToolTip("O próximo ajuste aplica a mesma porcentagem aos dois segmentos.")
+            link = QCheckBox(tr("Vincular comprimentos"))
+            link.setToolTip(tr("O próximo ajuste aplica a mesma porcentagem aos dois segmentos."))
             layout.addWidget(link)
             editor.measure_links[controls[0][0]] = link
         section.box.addWidget(page)
@@ -91,14 +93,14 @@ def build(editor, side, group, menu, action):
         editor.update_tip()
 
     choices.currentIndexChanged.connect(show_page)
-    editor.reset_measures = action("Restaurar proporções", editor.reset_proportions)
-    editor.reset_measures.setToolTip("Voltar todas as medidas desta figura a 100%. A altura e o tipo de corpo ficam iguais.")
+    editor.reset_measures = action(tr("Restaurar proporções"), editor.reset_proportions)
+    editor.reset_measures.setToolTip(tr("Voltar todas as medidas desta figura a 100%. A altura e o tipo de corpo ficam iguais."))
     section.box.addWidget(editor.reset_measures)
 
 
 def sync(editor, values):
     changed = sum(v != 100 for v in values.values())
-    note = ("1 ajuste" if changed == 1 else "%d ajustes" % changed) if changed else "Padrão"
+    note = (tr("1 ajuste") if changed == 1 else tr("%d ajustes") % changed) if changed else tr("Padrão")
     editor.measure_section.summary(note)
     editor.reset_measures.setEnabled(bool(changed))
     for key, widgets in editor.measures.items():

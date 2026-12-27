@@ -6,7 +6,7 @@ if __package__:
     from .test_anatomy import BONDS, actor
 else:
     from test_anatomy import BONDS, actor
-from _geometry import anatomy, body3d as v, collision, grounding, posture, proportions, rig3d
+from _geometry import anatomy, body3d as v, collision, grounding, i18n, posture, proportions, rig3d
 
 
 class KneelingTests(unittest.TestCase):
@@ -123,8 +123,11 @@ class KneelingTests(unittest.TestCase):
         self.assertEqual(hit.reason, "piso")
         self.assertTrue(anatomy.kneeling(q, "r_", level))
         self.assertFalse(anatomy.kneeling(q, "r_", level + 100))
-        with self.assertRaisesRegex(ValueError, "ponto fixo"):
-            grounding.settle([actor(q, floor_level=level, pins=["l_foot"])], 0)
+        self.addCleanup(i18n.set_language, i18n.current())
+        for language, message in (("pt_BR", "Pé esquerdo é um ponto fixo"), ("en", "Left foot is locked")):
+            i18n.set_language(language)
+            with self.subTest(language=language), self.assertRaisesRegex(ValueError, message):
+                grounding.settle([actor(q, floor_level=level, pins=["l_foot"])], 0)
         landed = grounding.settle([actor(q, floor_level=level)], 0)
         self.same_lengths(p, landed)
         for side in ("l_", "r_"):

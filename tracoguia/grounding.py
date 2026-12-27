@@ -2,6 +2,7 @@
 from functools import partial
 from math import acos, atan2, cos, dist, hypot, radians, sin, sqrt
 
+from .i18n import tr
 from . import anatomy, body3d as v, collision, rig3d
 
 
@@ -210,7 +211,7 @@ class _Foot:
         else:
             flat = v.flat_foot(dist(a, b), size)
             if flat is None:
-                raise ValueError(_DAMAGED)
+                raise ValueError(tr(_DAMAGED))
             rise, span, self.height = flat
             self.delta = v.offset(v.mul(self.forward, span), v.Y, rise)
         self.shift = floor - self.height - a[1]
@@ -379,11 +380,11 @@ def settle(models, index, protect=True):
     if (all(f.stable for f in feet)
             and not any(k.joint in rig3d._LEGS for k in old)):
         if not _clear_path(models, index, p, protect):
-            raise ValueError(_OBSTACLE)
+            raise ValueError(tr(_OBSTACLE))
         return p
     guard = collision.Guard(models, index, enabled=protect)
     contacts = guard.contacts(p)
-    error = _UPRIGHT
+    error = tr(_UPRIGHT)
     for q in _candidates(p, feet, supports, hands):
         if not rig3d.valid(q):
             continue
@@ -391,7 +392,7 @@ def settle(models, index, protect=True):
             q = anatomy.slide_free_leg(q, supports[0], floor, size, pins)
         conflict = next((k for k in pins if dist(q[k], p[k]) >= _EPS), None)
         if conflict:
-            error = _PINNED % rig3d.LABELS[conflict]
+            error = tr(_PINNED) % tr(rig3d.LABELS[conflict])
             continue
         for k in pins:
             q[k] = p[k]
@@ -410,7 +411,7 @@ def settle(models, index, protect=True):
                 if chain[0][:2] in supports):
             continue
         if collision._worse(contacts, guard.contacts(q)) or not _clear_path(models, index, q, protect):
-            error = _OBSTACLE
+            error = tr(_OBSTACLE)
             continue
         return q
     raise ValueError(error)

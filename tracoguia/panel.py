@@ -5,11 +5,14 @@ from krita import DockWidget, Krita, ManagedColor
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QImage
 from PyQt5.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
+    QActionGroup, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea, QSizePolicy,
     QSlider, QVBoxLayout, QWidget,
 )
 
-from . import clothes, guides, layers, rig, rig3d, scene3d
+from .i18n import tr
+from . import clothes, guides, i18n, layers, rig, rig3d, scene3d
+from .language import settings
+from .controls import ToolButton
 from .editor import PoseEditor
 from .sections import Section, primary, tabs
 from .references import ReferenceTab
@@ -26,45 +29,71 @@ LESSON_STEPS = (
 MODES = [("Sem", "no"), ("Básica", "simple"), ("Estabilizador", "stabilizer")]
 
 
-def row(layout, *items):
-    line = QHBoxLayout()
-    line.setSpacing(5)
-    for item in items:
-        if isinstance(item, str):
-            item = QLabel(item)
-        line.addWidget(item)
-    layout.addLayout(line)
+class _PanelText:
+    """Somente rótulos fixos. Nunca traduz nomes, dados ou caminhos do artista."""
+    def __init__(self):
+        self._bindings = []
 
+    def bind(self, setter, source, suffix=""):
+        self._bindings.append((setter, source, suffix))
+        setter(tr(source) + suffix)
 
-def button(label, callback, tip=""):
-    result = QPushButton(label)
-    result.setMinimumHeight(27)
-    # Evita larguras mínimas excessivas do estilo Windows em painéis estreitos.
-    result.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-    result.setMinimumWidth(result.fontMetrics().horizontalAdvance(label) + 10)
-    result.setToolTip(tip)
-    result.clicked.connect(lambda checked=False: callback())
-    return result
+    def refresh(self):
+        for setter, source, suffix in self._bindings:
+            setter(tr(source) + suffix)
 
+    def label(self, source):
+        label = QLabel()
+        self.bind(label.setText, source)
+        return label
 
-def slider(name, low, high, value):
-    s = QSlider(Qt.Horizontal)
-    s.setRange(low, high)
-    s.setValue(value)
-    s.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    s.setMinimumWidth(45)
-    s.setAccessibleName(name)
-    return s
+    def tab(self, tabs, widget, source):
+        index = tabs.addTab(widget, "")
+        self.bind(partial(tabs.setTabText, index), source)
+
+    def options(self, combo, sources):
+        for index, source in enumerate(sources):
+            combo.addItem("")
+            self.bind(partial(combo.setItemText, index), source)
+
+    def row(self, layout, *items):
+        line = QHBoxLayout()
+        line.setSpacing(5)
+        for item in items:
+            if isinstance(item, str):
+                item = self.label(item)
+            line.addWidget(item)
+        layout.addLayout(line)
+
+    def button(self, label, callback, tip=""):
+        result = QPushButton()
+        self.bind(result.setText, label)
+        result.setMinimumHeight(27)
+        # Evita larguras mínimas excessivas do estilo Windows em painéis estreitos.
+        result.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        result.setMinimumWidth(max(result.fontMetrics().horizontalAdvance(t) for t in i18n.variants(label)) + 10)
+        self.bind(result.setToolTip, tip)
+        result.clicked.connect(lambda checked=False: callback())
+        return result
+
+    def slider(self, name, low, high, value):
+        s = QSlider(Qt.Horizontal)
+        s.setRange(low, high)
+        s.setValue(value)
+        s.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        s.setMinimumWidth(45)
+        self.bind(s.setAccessibleName, name)
+        return s
 
 
 def new_document():
     app = Krita.instance()
     w, h = rig.WIDTH * 3, rig.HEIGHT * 3
-    doc = app.createDocument(w, h, "Estudo de pose", "RGBA", "U8", "", 144.0)
+    doc = app.createDocument(w, h, tr("Estudo de pose"), "RGBA", "U8", "", 144.0)
     if not doc:
-        raise ValueError("Não foi possível criar o estudo.")
+        raise ValueError(tr("Não foi possível criar o estudo."))
     paper = doc.rootNode().childNodes()[0]
-    paper.setName("Papel")
+    paper.setName(tr("Papel"))
     image = QImage(w, h, QImage.Format_ARGB32)
     image.fill(QColor("#fffdf9"))
     paper.setPixelData(image.constBits().asstring(w * h * 4), 0, 0, w, h)
@@ -97,18 +126,40 @@ class StudyDock(DockWidget):
         self.sync.timeout.connect(self._sync)
         self.tabs = tabs("Traço Guia")
         self.tabs.setMinimumWidth(227)
+        self.ui = _PanelText()
+        button, slider, row = self.ui.button, self.ui.slider, self.ui.row
         self.setWidget(self.tabs)
         box = self._page("Guias")
         self.new_button = button("Novo estudo", self.start, "Abrir uma tela de corpo inteiro de 1800 × 2520 px.")
         self.attach = button("Usar tela", self._attach, "Cria a guia e uma camada de pintura sobre o desenho atual.")
-        row(box, self.new_button, self.attach)
         self.edit_button = button("Editar pose 3D…", self.edit_pose, "Arraste os pontos no editor. Aplique quando estiver satisfeito.")
-        self.edit_button.setMinimumHeight(34)
-        box.addWidget(self.edit_button)
+        for btn in (self.new_button, self.attach, self.edit_button):
+            btn.setMinimumHeight(34)
+        self.more = ToolButton("more", "")
+        self.ui.bind(self.more.caption, "Mais opções e idioma")
+        self.more.setPopupMode(ToolButton.InstantPopup)
+        self.options = QMenu(self.more)
+        self.more.setMenu(self.options)
+        self.new_action = self.options.addAction(tr("Novo estudo"), self.start)
+        self.ui.bind(self.new_action.setText, "Novo estudo")
+        self.prepare_action = self.options.addAction(tr("Editar pose 3D…"), self.edit_pose)
+        self.save_action = self.options.addAction(tr("Guardar pose em camada"), self._save_pose)
+        self.ui.bind(self.save_action.setToolTip, "Cria uma cópia 2D independente para mover com a ferramenta Transformar.")
+        self.options.addSeparator()
+        self.language_actions = {}
+        group = QActionGroup(self.options)
+        for code, caption in i18n.LANGUAGES:
+            language = self.options.addAction(caption)
+            language.setActionGroup(group)
+            language.setCheckable(True)
+            language.setChecked(code == i18n.current())
+            language.triggered.connect(lambda checked, key=code: settings.choose(key))
+            self.language_actions[code] = language
+        row(box, self.new_button, self.edit_button, self.more)
+        box.addWidget(self.attach)
         self.hint = self._message(box)
         self.hint.setTextFormat(Qt.PlainText)
-        self.hint.setStyleSheet("QLabel { padding: 4px 7px; border-left: 3px solid #349589;"
-                               " background: rgba(48,150,133,18); }")
+        self.hint.setMinimumHeight(0)
         self.lesson = QWidget()
         lesson = QVBoxLayout(self.lesson)
         lesson.setContentsMargins(0, 4, 0, 5)
@@ -126,24 +177,23 @@ class StudyDock(DockWidget):
         row(lesson, self.back, self.forward)
         self.lesson.hide()
         box.addWidget(self.lesson)
-        self.hide_button = button("Ocultar guia", self._toggle, "Ocultar ou mostrar apenas a camada de construção.")
+        self.hide_button = ToolButton("eye", tr("Ocultar guia"), self._toggle)
         self.opacity_row = QWidget()
         opacity = QVBoxLayout(self.opacity_row)
         opacity.setContentsMargins(0, 0, 0, 0)
         self.alpha = slider("Opacidade da guia", 10, 100, 65)
         self.alpha_label = QLabel("65%")
         self.alpha_label.setMinimumWidth(36)
-        row(opacity, "Opacidade", self.alpha, self.alpha_label)
+        row(opacity, "Opacidade", self.alpha, self.alpha_label, self.hide_button)
         box.addWidget(self.opacity_row)
-        box.addWidget(self.hide_button)
         self.full = QWidget()
         body = QVBoxLayout(self.full)
         body.setContentsMargins(0, 3, 0, 0)
         body.setSpacing(5)
         group = []
         self.quick = QComboBox()
-        self.quick.setAccessibleName("Traços-guia visíveis")
-        self.quick.addItems(["Corpo inteiro", "Estrutura simples", "Só roupa", "Partes escolhidas"])
+        self.ui.bind(self.quick.setAccessibleName, "Traços-guia visíveis")
+        self.ui.options(self.quick, ["Corpo inteiro", "Estrutura simples", "Só roupa", "Partes escolhidas"])
         self.quick.activated[int].connect(self._quick)
         self.quick.setMinimumHeight(27)
         self.quick.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
@@ -156,54 +206,55 @@ class StudyDock(DockWidget):
         checks.setContentsMargins(2, 0, 0, 1)
         checks.setSpacing(3)
         for key, title in guides.PARTS.items():
-            cb = QCheckBox(title)
-            cb.setAccessibleName(title)
+            cb = QCheckBox()
+            self.ui.bind(cb.setAccessibleName, title)
             cb.setMinimumHeight(23)
             cb.setChecked(key in guides.BODY)
             cb.toggled.connect(self._change)
             self.checks[key] = cb
         for key in ("skeleton", "head", "torso"):
+            self.ui.bind(self.checks[key].setText, guides.PARTS[key])
             checks.addWidget(self.checks[key])
         for limb, title in (("arm", "Braços"), ("leg", "Pernas")):
             pair = QHBoxLayout()
             pair.setSpacing(6)
-            pair.addWidget(QLabel(title), 1)
+            pair.addWidget(self.ui.label(title), 1)
             for side, name in (("l_", "Esq."), ("r_", "Dir.")):
                 cb = self.checks[side + limb]
-                cb.setText(name)
-                cb.setToolTip(cb.accessibleName())
+                self.ui.bind(cb.setText, name)
+                self.ui.bind(cb.setToolTip, guides.PARTS[side + limb])
                 pair.addWidget(cb)
             checks.addLayout(pair)
+        for key in ("floor", "table"):
+            self.ui.bind(self.checks[key].setText, guides.PARTS[key])
         checks.addWidget(self.checks["floor"])
         checks.addWidget(self.checks["table"])
         self.checks["table"].hide()
         parts.addWidget(self.parts_widget)
-        self.save_button = button("Guardar pose em camada", self._save_pose,
-                                  "Cria uma cópia 2D independente para mover com a ferramenta Transformar.")
-        parts.addWidget(self.save_button)
         self.outfit = Section(body, "Roupa", group)
         self.top = QComboBox()
         self.bottom = QComboBox()
         for name, widget, options in (("Superior ou peça única", self.top, clothes.TOPS),
                                        ("Inferior", self.bottom, clothes.BOTTOMS)):
-            widget.addItems(options)
-            widget.setItemText(0, name + " · sem guia")
-            widget.setAccessibleName(name)
+            first = "Superior · sem guia" if widget is self.top else "Inferior · sem guia"
+            self.ui.options(widget, (first, *options[1:]))
+            self.ui.bind(widget.setAccessibleName, name)
             widget.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             widget.setMinimumHeight(27)
             widget.currentIndexChanged.connect(self._change)
             self.outfit.box.addWidget(widget)
-        self.top.setItemText(0, "Superior · sem guia")
         box.addWidget(self.full)
         self.old = QWidget()
         old = QVBoxLayout(self.old)
         old.setContentsMargins(0, 6, 0, 0)
-        old.addWidget(QLabel("<b>Estudo de busto</b>"))
+        old.addWidget(self.ui.label("<b>Estudo de busto</b>"))
         self.angle = slider("Braço", 5, 150, 103)
         self.angle_label = QLabel("103°")
         row(old, "Braço", self.angle, self.angle_label)
-        self.strap = QCheckBox("Alça do maiô")
-        self.mirror = QCheckBox("Espelhar")
+        self.strap = QCheckBox()
+        self.mirror = QCheckBox()
+        self.ui.bind(self.strap.setText, "Alça do maiô")
+        self.ui.bind(self.mirror.setText, "Espelhar")
         old.addWidget(self.strap)
         old.addWidget(self.mirror)
         for toggle in (self.mirror, self.strap):
@@ -213,18 +264,19 @@ class StudyDock(DockWidget):
         box.addWidget(self.old)
         box.addStretch()
         box = self._page("Pincel")
-        box.addWidget(QLabel("Cor do traço"))
+        box.addWidget(self.ui.label("Cor do traço"))
         self.chips = []
         for name, hexcode in COLORS:
-            chip = button("", partial(self.pick, QColor(hexcode)), name + "  " + hexcode.upper())
-            chip.setAccessibleName(name)
+            chip = button("", partial(self.pick, QColor(hexcode)))
+            self.ui.bind(chip.setAccessibleName, name)
+            self.ui.bind(chip.setToolTip, name, suffix="  " + hexcode.upper())
             chip.setMinimumWidth(20)
             chip.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             chip.setStyleSheet("QPushButton {background:%s;border:1px solid rgba(127,127,127,90);"
                               "border-radius:5px;} QPushButton:hover {border:2px solid palette(text);}" % hexcode)
             self.chips.append(chip)
         row(box, *self.chips)
-        box.addWidget(QLabel("Suavização do pincel"))
+        box.addWidget(self.ui.label("Suavização do pincel"))
         self.smooth = [button(label, partial(self.brush, cmd, label),
                               "Selecionar o pincel à mão livre e aplicar suavização no Krita.")
                        for label, cmd in MODES]
@@ -234,20 +286,39 @@ class StudyDock(DockWidget):
             mode_row.addWidget(b, weight)
         box.addLayout(mode_row)
         self.brush_info = self._message(box)
-        self.brush_info.setText("Experimente a mesma curva com Básica e Estabilizador.")
+        self.ui.bind(self.brush_info.setText, "Experimente a mesma curva com Básica e Estabilizador.")
         box.addStretch()
         self.refs = ReferenceTab()
         self.refs.picked.connect(self.pick)
-        self.tabs.addTab(self.refs, "Referências")
+        self.ui.tab(self.tabs, self.refs, "Referências")
         self.alpha.valueChanged.connect(self._change)
+        settings.changed.connect(self._retranslate)
         self.sync.start(0)
+
+    def _retranslate(self):
+        # Reescrever apenas os rótulos, sem recriar os controles, recarregar
+        # o documento ou perder uma mudança de opacidade ainda pendente.
+        self.language_actions[i18n.current()].setChecked(True)
+        self.ui.refresh()
+        self.expand.refresh_title()
+        self.outfit.refresh_title()
+        self.refs.retranslate()
+        self._read_controls()
+        self._button_titles()
+        doc = self._doc()
+        found = layers.lookup(doc)
+        if found and self._target == found[1]["id"]:
+            self._visibility_label(found[0].visible())
+            self._tip(found[0].visible())
+        else:
+            self._empty_hint(doc)
 
     def _page(self, name):
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         area.setFrameShape(QScrollArea.NoFrame)
-        self.tabs.addTab(area, name)
+        self.ui.tab(self.tabs, area, name)
         page = QWidget()
         box = QVBoxLayout(page)
         box.setContentsMargins(7, 8, 7, 8)
@@ -268,6 +339,7 @@ class StudyDock(DockWidget):
             self.expand.setChecked(True)
             self._read_controls()
             return
+        self.expand.setChecked(False)
         keys = (guides.BODY, ["skeleton"], [])[index]
         if index == 2 and not (self.top.currentIndex() or self.bottom.currentIndex()):
             self.outfit.setChecked(True)
@@ -288,7 +360,7 @@ class StudyDock(DockWidget):
         dialog = PoseEditor(self._values()[0], self)
         try:
             if self._realistic:
-                dialog.mode.setCurrentText("Realista")
+                dialog.mode.setCurrentIndex(2)
             dialog.ankle_check.setChecked(self._limit_ankles)
             if dialog.exec_() == QDialog.Accepted and target == self._target:
                 self._realistic = dialog.board.realistic
@@ -306,7 +378,8 @@ class StudyDock(DockWidget):
                         if found and not found[0].visible() and layers.scene_group(doc):
                             self._toggle()
                 else:
-                    self.hint.setText("Pose pronta. Crie um estudo ou use a tela atual.")
+                    self.full.show()
+                    self.hint.setText(tr("Pose pronta. Crie um estudo ou use a tela atual."))
         finally:
             dialog.deleteLater()
 
@@ -360,26 +433,31 @@ class StudyDock(DockWidget):
             self.angle_label.setText("%d°" % config["angle"])
         else:
             parts = config["parts"]
-            self.quick.setCurrentIndex(0 if parts == guides.BODY else 1 if parts == ["skeleton"]
-                                       else 2 if not parts else 3)
+            preset = 0 if parts == guides.BODY else 1 if parts == ["skeleton"] else 2 if not parts else 3
+            self.quick.setCurrentIndex(3 if self.expand.isChecked() else preset)
+            self.expand.setVisible(self.quick.currentIndex() == 3)
             self.bottom.setVisible(config["top"] not in guides.ONE_PIECE)
-            self.expand.summary("1 parte" if len(parts) == 1 else "%d partes" % len(parts))
+            self.expand.summary(tr("1 parte") if len(parts) == 1 else tr("%d partes") % len(parts))
             clothes = []
             if config["top"]:
                 clothes.append(self.top.currentText())
             if config["bottom"] and config["top"] not in guides.ONE_PIECE:
                 clothes.append(self.bottom.currentText())
-            self.outfit.summary("2 peças" if len(clothes) == 2 else (clothes[0] if clothes else "Nenhuma"))
+            self.outfit.summary(tr("2 peças") if len(clothes) == 2 else (clothes[0] if clothes else tr("Nenhuma")))
+
+    def _button_titles(self):
+        multi = self.scene and len(self.scene["models"]) > 1
+        self.edit_button.setText(tr("Editar cena 3D…") if multi else tr("Editar pose 3D…"))
+        self.prepare_action.setText(self.edit_button.text())
+        self.save_action.setText(tr("Guardar cena em camada") if multi else tr("Guardar pose em camada"))
 
     def _load(self, c):
         self.legacy = "angle" in c
         self.scene = c.get("scene")
-        multi = self.scene and len(self.scene["models"]) > 1
-        self.edit_button.setText("Editar cena 3D…" if multi else "Editar pose 3D…")
-        self.save_button.setText("Guardar cena em camada" if multi else "Guardar pose em camada")
+        self._button_titles()
         self.old.setVisible(self.legacy)
         self.full.setVisible(not self.legacy)
-        self.edit_button.setVisible(not self.legacy)
+        self.edit_button.setVisible(bool(self._target) and not self.legacy)
         if self.legacy:
             self.angle.setValue(c["angle"])
             self.strap.setChecked(c["strap"])
@@ -408,9 +486,10 @@ class StudyDock(DockWidget):
         try:
             self.attach.setVisible(bool(doc) and not found)
             self.attach.setEnabled(bool(doc))
-            self.hide_button.setVisible(bool(found))
-            self.opacity_row.setVisible(bool(found) and found[0].visible())
-            self.save_button.setVisible(bool(found))
+            self.new_button.setVisible(not found)
+            self.new_action.setVisible(bool(found) and "angle" not in found[1]["config"])
+            self.prepare_action.setVisible(not found)
+            self.save_action.setVisible(bool(found))
             self.new_button.setStyleSheet("")
             self.edit_button.setStyleSheet("")
             primary(self.edit_button if found else self.new_button)
@@ -420,6 +499,9 @@ class StudyDock(DockWidget):
                 node, state = found
                 self._target = state["id"]
                 self._load(state["config"])
+                self.new_button.setVisible(self.legacy)
+                if self.legacy:
+                    primary(self.new_button)
                 self.alpha.setValue(round(node.opacity() * 100 / 255))
                 self._visibility_label(node.visible())
                 self._tip(node.visible())
@@ -430,20 +512,29 @@ class StudyDock(DockWidget):
             else:
                 if self.legacy or (self.scene and self._had_document):
                     self._load(guides.default())
+                self.edit_button.hide()
+                self.full.hide()
+                self._button_titles()
                 self._visibility_label(True)
-                self.hint.setText("Use a tela atual ou abra um novo estudo." if doc else
-                                  "Comece por Novo estudo para desenhar sobre uma guia.")
+                self._empty_hint(doc)
             self._read_controls()
         finally:
             self._loading = False
 
+    def _empty_hint(self, doc):
+        self.hint.setText(tr("Use a tela atual ou abra um novo estudo.") if doc else
+                          tr("Comece por Novo estudo para desenhar sobre uma guia."))
+
     def _visibility_label(self, shown):
-        self.save_button.setEnabled(shown)
-        self.opacity_row.setVisible(bool(self._target) and shown)
+        self.save_action.setEnabled(shown)
+        self.opacity_row.setVisible(bool(self._target))
+        self.alpha.setEnabled(shown)
+        self.alpha_label.setEnabled(shown)
         doc = self._doc()
         scene = self._target and layers.scene_group(doc)
-        self.hide_button.setText(("Ocultar pose 3D" if shown else "Mostrar pose 3D") if scene
-                                 else ("Ocultar guia" if shown else "Mostrar guia"))
+        self.hide_button.set_glyph("eye" if shown else "eye-off")
+        self.hide_button.caption((tr("Ocultar pose 3D") if shown else tr("Mostrar pose 3D")) if scene
+                                 else (tr("Ocultar guia") if shown else tr("Mostrar guia")))
         items = layers.lesson_layers(doc) if scene and not shown else []
         self.lesson.setVisible(bool(items))
         self.hint.setVisible(not items)
@@ -456,8 +547,8 @@ class StudyDock(DockWidget):
 
     def _show_step(self, index):
         title, text = LESSON_STEPS[index]
-        self.lesson_title.setText("<b>%d de %d · %s</b>" % (index + 1, len(LESSON_STEPS), title))
-        self.lesson_text.setText(text)
+        self.lesson_title.setText(tr("<b>%d de %d · %s</b>") % (index + 1, len(LESSON_STEPS), tr(title)))
+        self.lesson_text.setText(tr(text))
         self.back.setEnabled(index > 0)
         self.forward.setEnabled(index + 1 < len(LESSON_STEPS))
 
@@ -479,19 +570,19 @@ class StudyDock(DockWidget):
     def _tip(self, shown):
         c, _ = self._values()
         if not shown:
-            text = ("Mova a cópia 2D com Ctrl+T. Use + Adicionar no editor para incluir um manequim 3D."
-                    if layers.scene_group(self._doc()) else "Use Mostrar guia para vê-la de novo.")
+            text = (tr("Mova a cópia 2D com Ctrl+T. No editor, use Ferramentas → + Adicionar para incluir outra figura.")
+                    if layers.scene_group(self._doc()) else tr("Clique no olho para mostrar a guia."))
         elif self.legacy:
-            text = "Para montar uma pose de corpo inteiro, clique em Novo estudo."
+            text = tr("Para usar o corpo inteiro, clique em Novo estudo.")
         elif self.scene and len(self.scene["models"]) > 1:
             selected = self.scene["models"][self.scene["active"]]["name"]
-            text = "Traços e roupa para " + selected + ". Selecione outro em Editar cena 3D."
+            text = tr("Traços e roupa para %s. Selecione outro em Editar cena 3D.") % selected
         elif not c["parts"] and not (c["top"] or c["bottom"]):
-            text = "Abra Roupa e escolha o molde."
+            text = tr("Abra Roupa e escolha o molde.")
         elif c["top"] or c["bottom"]:
-            text = "Em verde, as linhas da roupa. Escolha Só roupa para ocultar o corpo."
+            text = tr("Em verde, as linhas da roupa. Escolha Só roupa para ocultar o corpo.")
         else:
-            text = "Desenhe na camada Meu traço."
+            text = tr("Desenhe na camada %s.") % layers.ink_name(self._doc())
         self.hint.setText(text)
 
     def _change(self):
@@ -533,8 +624,9 @@ class StudyDock(DockWidget):
             self._visibility_label(False)
             self.expand.setChecked(False)
             self.hint.show()
-            self.hint.setText(node.name() + " em Guias da cena. Use Ctrl+T para mover ou redimensionar. "
-                              "Use + Adicionar no editor para incluir outro manequim 3D.")
+            self.hint.setText(tr("%s em %s. Use Ctrl+T para mover ou redimensionar. "
+                                 "No editor, use Ferramentas → + Adicionar para incluir outra figura.")
+                              % (node.name(), node.parentNode().name()))
         except (ValueError, RuntimeError) as exc:
             self.hint.setText(str(exc))
 
@@ -584,10 +676,10 @@ class StudyDock(DockWidget):
     def pick(self, color):
         view = self._view()
         if not view:
-            self.refs.status.setText("Abra um desenho para aplicar a cor.")
+            self.refs.message("Abra um desenho para aplicar a cor.")
             return
         view.setForeGroundColor(ManagedColor.fromQColor(color, view.canvas()))
-        self.brush_info.setText("Cor do pincel  " + color.name().upper())
+        self.brush_info.setText(tr("Cor do pincel  ") + color.name().upper())
 
     def brush(self, mode, label):
         if not self._view():
@@ -596,8 +688,8 @@ class StudyDock(DockWidget):
         for name in ("KritaShape/KisToolBrush", "set_" + mode + "_brush_smoothing"):
             action = app.action(name)
             if not action or not action.isEnabled():
-                self.brush_info.setText("Escolha o modo em Opções da ferramenta → Suavização.")
+                self.brush_info.setText(tr("Escolha o modo em Opções da ferramenta → Suavização."))
                 return
             action.trigger()
-        self.brush_info.setText("Estabilizador aplicado. É normal o traço seguir um pouco atrás da caneta."
-                          if mode == "stabilizer" else "Suavização aplicada • " + label)
+        self.brush_info.setText(tr("Estabilizador aplicado. É normal o traço seguir um pouco atrás da caneta.")
+                          if mode == "stabilizer" else tr("Suavização aplicada • ") + tr(label))
