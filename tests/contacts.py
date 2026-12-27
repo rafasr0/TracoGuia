@@ -241,7 +241,7 @@ def test(shot, log):
         assert b.limit_ankles == strict
         for i in range(editor.presets.count() - 1):
             editor.load_pose(i + 1)
-            editor.set_camera((-36, 24, 54, -65, 17, -58)[i], 14)
+            editor.set_camera((-36, 24, 54, -65, 17, -58, 59)[i], 14)
             base = deepcopy(b.points)
             for key in rig3d.LABELS:
                 for dx, dy in ((-12, -8), (16, 9), (4, -16), (-8, 15)):
@@ -265,4 +265,4 @@ def test(shot, log):
                 else:
                     raise AssertionError(("Controle imóvel", i, key))
     editor.reject()
-    log("PASS modo Realista com caneta nos 21 pontos, 6 poses, com e sem limite de tornozelo, desfazer e refazer")
+    log("PASS modo Realista com caneta nos 21 pontos, 7 poses, com e sem limite de tornozelo, desfazer e refazer")

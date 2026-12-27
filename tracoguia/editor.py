@@ -602,6 +602,7 @@ class PoseEditor(QDialog):
         self.presets.addItem("Pose inicial…")
         self.presets.addItems(rig.PRESETS)
         self.presets.addItem("De joelhos", "kneel")
+        self.presets.addItem("Quatro apoios", "fours")
         self.presets.activated[int].connect(self.load_pose)
         poses = QHBoxLayout()
         poses.addWidget(self.presets, 1)
@@ -728,9 +729,14 @@ class PoseEditor(QDialog):
         self.ground_btn = action("Pés no chão", self.ground)
         supports.addWidget(self.ground_btn)
         self.hand_checks = support_row(False)
+        hands = QHBoxLayout()
+        self.palms_btn = action("Mãos no chão", self.ground_hands)
+        self.palms_btn.setToolTip("Use de joelhos ou com o tronco baixo. Apoia as mãos marcadas ou as duas.")
+        hands.addWidget(self.palms_btn)
         self.table_btn = action("Apoiar na mesa", self.place_hands)
         self.table_btn.setToolTip("Apoia as mãos marcadas. Se nenhuma estiver marcada, usa as duas.")
-        supports.addWidget(self.table_btn)
+        hands.addWidget(self.table_btn)
+        supports.addLayout(hands)
         self.table_visible = QCheckBox("Mostrar mesa")
         self.table_visible.setToolTip("Para incluir a mesa na guia, abra Traços-guia e marque Mesa de apoio.")
         self.table_visible.toggled.connect(self.toggle_table)
@@ -1110,12 +1116,28 @@ class PoseEditor(QDialog):
 
     def camera_changed(self):
         angles = self.yaw.value(), self.pitch.value()
-        if (self.board.yaw, self.board.pitch) != angles:
-            self.board.frame = None
+        changed = (self.board.yaw, self.board.pitch) != angles
         self.board.yaw, self.board.pitch = angles
+        if changed:
+            self.board.frame = None
+            self.center_supports()
         self.yaw_label.setText("%d°" % self.board.yaw)
         self.pitch_label.setText("%d°" % self.board.pitch)
         self.board.update()
+
+    def center_supports(self):
+        """Dê espaço à caneta abaixo das palmas sem deslocar uma cena em grupo."""
+        b = self.board
+        if (len(b.models) != 1 or len(b.pin_hands) != 2 or b.table is not None
+                or any(abs(b.points[s+"wrist"][1] + 8. - b.floor_level) > .1 for s in b.pin_hands)):
+            return
+        cam = b.camera()
+        scale, ox, oy = cam.framing()
+        heights = [cam.project(pt)[1] for pt in b.points.values()]
+        # Os pontos das extremidades ficam dentro da silhueta. Reserve
+        # um pouco mais de altura para o volume acima do ombro e da bacia.
+        center = (min(heights) + max(heights)) / 2. - 17.
+        b.frame = [scale, ox, oy + (center - rig.HEIGHT / 2.) / scale]
 
     def toggle_point(self, checked):
         b = self.board
@@ -1222,6 +1244,7 @@ class PoseEditor(QDialog):
         self.collision_check.setEnabled(self.board.linked)
         self.collision_changed(self.collision_check.isChecked())
         self.table_btn.setEnabled(self.board.linked)
+        self.palms_btn.setEnabled(self.board.linked)
         for check in (*self.foot_checks.values(), *self.hand_checks.values()):
             check.setEnabled(self.board.linked)
         self.support_summary()
@@ -1252,6 +1275,34 @@ class PoseEditor(QDialog):
         self.table_visible.setChecked(self.board.table is not None and self.board.show_table)
         self.table_visible.blockSignals(False)
         self.support_summary()
+
+    def ground_hands(self):
+        self.finish_gesture()
+        b = self.board
+        sides = b.pin_hands or ("l_", "r_")
+        guard = collision.Guard(b.members(), b.index, enabled=b.protect)
+        t = guard.transform
+        q = grounding.palms(b.points, t.local_floor, sides, t.shape, t.proportions)
+        if q is None:
+            self.help.setText("O chão ficou fora de alcance. Baixe o tronco ou escolha a pose De joelhos.")
+            return
+        if b.realistic:
+            def limits(p):
+                return anatomy.excess(p, t.local_floor, guard.foot_size, b.pin_feet, limit_ankles=b.limit_ankles)
+            hit = collision._worse(limits(b.points), limits(q))
+            if hit:
+                self.help.setText(anatomy.hint(hit))
+                return
+        if collision._worse(guard.contacts(b.points), guard.contacts(q)):
+            self.help.setText("O apoio causaria uma colisão. Afaste as figuras ou ajuste os braços.")
+            return
+        if not self.replace(q):
+            return
+        b.pin_hands, b.table = sides, None
+        self.floor.setChecked(True)
+        self.sync_supports()
+        self.center_supports()
+        b.select("chest")
 
     def place_hands(self):
         sides = self.board.pin_hands or ("l_", "r_")
@@ -1341,7 +1392,7 @@ class PoseEditor(QDialog):
         elif key in ("pelvis", "l_foot", "r_foot") and all(
                 anatomy.kneeling(b.points, s, b.floor_level) for s in ("l_", "r_")):
             if all(b.points[s+"foot"][2] < b.points[s+"ankle"][2] for s in ("l_", "r_")):
-                text = "De joelhos. Mova a cintura para inclinar o tronco. Gire a câmera para ver as canelas de lado."
+                text = "De joelhos. Baixe a cintura ou o tórax. Para apoiar as palmas, abra Apoios e use Mãos no chão."
             elif b.realistic:
                 text = "Os joelhos estão perto do chão. Clique em Pés no chão para recolher os pés."
             else:
@@ -1441,16 +1492,28 @@ class PoseEditor(QDialog):
 
     def load_pose(self, i):
         if i:
-            kneeling = self.presets.itemData(i) == "kneel"
+            fours = self.presets.itemData(i) == "fours"
+            kneeling = fours or self.presets.itemData(i) == "kneel"
             pose = self._fit_preset(rig3d.preset(0 if kneeling else i - 1))
             if pose is not None:
                 if kneeling:
                     model = self.board.models[self.board.index]
                     shape = tuple(model.get(k, 0) for k in ("base", "fat", "muscle"))
                     pose = grounding.kneel(pose, shape, model.get("proportions", {}))
-                if self.replace(pose, floor3d.ground_y(pose, self.foot_size())) and kneeling:
+                level = floor3d.ground_y(pose, self.foot_size())
+                if fours:
+                    pose = grounding.on_fours(pose, level, shape, model.get("proportions", {}))
+                    if pose is None:
+                        self.presets.setCurrentIndex(0)
+                        self.help.setText("As mãos não alcançam o chão com estas medidas. Experimente De joelhos.")
+                        return
+                if self.replace(pose, level) and kneeling:
                     b = self.board
-                    b.select("pelvis")
+                    if fours:
+                        b.pin_hands = b.pin_feet = ("l_", "r_")
+                        self.sync_supports()
+                        self.center_supports()
+                    b.select("chest" if fours else "pelvis")
                     if b.protect:
                         guard = collision.Guard(b.members(), b.index)
                         contacts = guard.contacts(b.points)

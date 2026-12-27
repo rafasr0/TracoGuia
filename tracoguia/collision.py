@@ -139,7 +139,10 @@ def _limb(name, a, b, shape, size):
 
 
 def _parts(p, transform):
-    shape, measures = transform.shape, transform.proportions
+    return _volumes(p, transform.shape, transform.proportions)
+
+
+def _volumes(p, shape, measures):
     out = list(_trunk(tuple(tuple(p[k]) for k in _CORE), shape, measures))
     sizes = dict(measures)
     for chain in rig3d._CHAINS:
@@ -154,6 +157,23 @@ def _parts(p, transform):
 # Peças vizinhas compartilham o encaixe da articulação.
 _NEIGHBORS = {(0, 1)} | {(i, i+1) for base in (2, 5, 8, 11) for i in (base, base+1)}
 _PAIRS = tuple(pair for pair in combinations(range(14), 2) if pair not in _NEIGHBORS)
+
+
+def _self_contacts(parts):
+    result = {}
+    for a, b in _PAIRS:
+        d = _depth(parts[a], parts[b], True)
+        if d:
+            result[parts[a].name, None, parts[b].name] = d
+    return result
+
+
+def arm_overlap(p, shape, measures):
+    """Compare alternativas de apoio sem penalizar uma sobreposição entre as pernas."""
+    parts = _volumes(p, shape, tuple(sorted(dict(measures).items())))
+    arms = ("upper_arm", "forearm", "hand")
+    return sum(d for (a, _, b), d in _self_contacts(parts).items()
+               if a.endswith(arms) or b.endswith(arms))
 
 
 def _space(model):
@@ -210,11 +230,7 @@ class Guard:
         if not self.enabled:
             return {}
         parts = _parts(points, self.transform)
-        result = {}
-        for a, b in _PAIRS:
-            d = _depth(parts[a], parts[b], True)
-            if d:
-                result[parts[a].name, None, parts[b].name] = d
+        result = _self_contacts(parts)
         result.update(_between(parts, self.local))
         return result
 
@@ -363,6 +379,12 @@ class Guard:
              toe_limit=None):
         floor = self.transform.local_floor
         supports = rig3d.foot_sides(pin_feet)
+        if self.realistic and key.endswith("_foot") and key not in pins:
+            ankle = key[:2]+"ankle"
+            # Nenhuma inclinação da ponta corrige um tornozelo enterrado.
+            # Preserve o rumo até o artista levantar a perna ou usar o botão.
+            if original[ankle][1] >= floor:
+                return self.model["points"], start, anatomy.Limit(ankle, "submerso")
         width = self.model.get("proportions", {}).get("leg_width", 100) / 100
         if (self.realistic and key.endswith("_knee") and key[:2] in supports
                 and anatomy.kneeling(original, key[:2], floor)):
@@ -370,16 +392,32 @@ class Guard:
             pins = (*pins, *rig3d._MEMBERS[key][2:])
         tilt = self.realistic and key in rig3d._HIPS and any(
             anatomy.kneeling(original, side, floor) for side in supports)
+        rocking = (self.realistic and key == "pelvis" and len(supports) == 2
+                   and all(k.endswith(("_knee", "_ankle", "_foot")) for k in pins)
+                   and all(anatomy.kneeling(original, s, floor) and
+                           abs(floor - v.leg_bottom(original, s, self.transform.shape, width)) < 1.
+                           for s in supports))
         lower = (len(supports) == 1
                  and (key in ("pelvis", "l_hip", "r_hip") or (key == "chest" and pin_hands)))
-        slide = self.realistic and pin_feet and key not in pins and key.endswith(("_ankle", "_foot"))
+        slide = self.realistic and key not in pins and key.endswith(("_ankle", "_foot"))
         if slide and key.endswith("_ankle"):
             slide = not any(k in pins for k in rig3d._MEMBERS[key][1:])
         goal = anatomy.floor_target(original, key, target, floor, self.foot_size) if slide else target
+        palm = (self.realistic and key.endswith("_wrist") and key not in pins
+                and key[:2]+"hand" not in pins)
+        if palm:
+            level = max(original[key][1], floor - 8.)
+            goal = anatomy.wrist_target(original, key, target, level)
 
         def solve(pos):
+            if rocking:
+                seated = rig3d.sit_back(original, pos, pin_hands)
+                if seated is not None:
+                    return seated
             if slide:
                 pos = goal if pos == target else anatomy.floor_target(original, key, pos, floor, self.foot_size)
+            if palm:
+                pos = goal if pos == target else anatomy.wrist_target(original, key, pos, level)
             q = locks.move(original, key, *pos, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
             if tilt:
                 # Inclinar a bacia com os dois joelhos no piso afundaria um
@@ -401,24 +439,30 @@ class Guard:
         if (self.realistic and key.endswith(("_wrist", "_ankle"))
                 and rig3d._MEMBERS[key][-1] not in pins):
             def follow(q):
-                return anatomy.follow_tip(original, q, key, floor, self.foot_size, pin_feet)
+                return anatomy.follow_tip(original, q, key, floor, self.foot_size, pin_feet or slide)
         # A ponta tem seu próprio limite. Soltar o tornozelo só evita que
         # seu ângulo trave os movimentos da perna e da bacia.
         ankles = self.limit_ankles or key.endswith("_foot")
 
         def limits(q):
-            issues = anatomy.excess(q, floor, self.foot_size, pin_feet, limit_ankles=ankles)
+            issues = anatomy.excess(q, floor, self.foot_size, pin_feet or slide, limit_ankles=ankles)
+            if key.endswith("_foot"):
+                over = anatomy.toe_direction(q, key, floor)
+                if over > 1.e-6:
+                    issues[anatomy.Limit(key[:2]+"ankle", "giro da ponta")] = over
             if toe_limit:
                 over = toe_limit(q)
                 if over > 1.e-6:
                     issues[anatomy.Limit(key[:2]+"ankle", "projeção")] = over
             if pin_feet:
                 issues.update(anatomy.knee_floor(q, floor, self.transform.shape, width))
+            if pin_feet or pin_hands or key != "pelvis":
+                issues.update(anatomy.upper_floor(q, floor, self.transform.shape, self.transform.proportions))
             return issues
 
         q, reached, hit = self._limit(self.model["points"], start, target, solve, limits, wrist, follow)
-        if not hit and goal != target:
-            hit = anatomy.Limit(key[:2] + "ankle", "piso")
+        if not hit and goal != target and (not palm or q[key][1] >= level - 1.e-5):
+            hit = anatomy.Limit(key if palm else key[:2] + "ankle", "piso")
         return q, reached, hit
 
     def _limit(self, points, start, target, solve, limits, wrist, follow):

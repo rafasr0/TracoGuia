@@ -1,4 +1,5 @@
 """Plano de apoio em coordenadas do mundo, com grade e sombras de contato."""
+from functools import lru_cache
 from math import atan2, cos, degrees, hypot, sin
 
 from PyQt5.QtCore import QPointF, Qt
@@ -23,15 +24,6 @@ def soles(points, size=1.):
 def ground_y(points, size=1.):
     """Conserve esta altura durante o arraste. No modelo, Y cresce para baixo."""
     return max(soles(points, size))
-
-
-def knee_shadows(points, level, shape=(0, 0, 0), width=1.):
-    for side in ("l_", "r_"):
-        x, y, z = points[side+"knee"]
-        if abs(level - y) < 75.:
-            bottom = body3d.leg_bottom(points, side, shape, width)
-            if abs(level - bottom) < 36.:
-                yield (x, bottom, z), width
 
 
 def _plane(camera, level):
@@ -64,24 +56,57 @@ def _soft(p, x, z, width, depth, value, alpha, rotation=0):
         p.restore()
 
 
-def _contact(p, rings, level, scale):
-    # A sola não é plana. Um pé inclinado projeta mais sombra junto ao
-    # calcanhar ou aos dedos, de acordo com a distância real de cada parte.
-    low = [max(row, key=lambda v: v[1]) for row in rings]
-    height = max(0, level - max(v[1] for v in low))
-    strength = max(0, 1 - height / (150 * scale)) ** 2
-    if not strength:
-        return
-    a, b = low[0], low[-1]
-    dx, dz = b[0] - a[0], b[2] - a[2]
-    angle = degrees(atan2(dz, dx))
-    blur = height * .3
-    _soft(p, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2,
-          hypot(dx, dz) * .78 + 19 * scale + blur, 41 * scale + blur, 48, 61 * strength, angle)
-    for x, y, z in low:
-        dark = max(0, 1 - abs(level - y) / (25 * scale))
-        if dark:
-            _soft(p, x, z, 33 * scale, 22 * scale, 36, 42 * dark, angle)
+@lru_cache(maxsize=24)
+def _samples(items, shape, measures):
+    """O piso usa os mesmos volumes do editor, sem depender da câmera."""
+    samples = []
+    for part in body3d.build(dict(items), shape=shape, proportions=measures):
+        centers, low, width = [], [], 0.
+        for row in part["rings"]:
+            # A média de vértices opostos acompanha o eixo mesmo nas mãos.
+            center = body3d.mix(row[0], row[len(row)//2], .5)
+            centers.append(center)
+            bottom = max(row, key=lambda pt: pt[1])
+            low.append(bottom)
+            width = max(width, *(hypot(x-center[0], z-center[2]) for x, _, z in row))
+        samples.append((part["name"], centers[0], centers[-1], width, tuple(low)))
+    return tuple(samples)
+
+
+def shadows(points, level, transform=None):
+    """Projete uma sombra suave por volume e reforce apenas a área em contato."""
+    shape, measures, scale = (0, 0, 0), (), 1.
+    if transform:
+        shape, measures, scale = transform.shape, transform.proportions, transform.scale
+    items = tuple((k, tuple(pt)) for k, pt in points.items())
+    for name, a, b, width, low in _samples(items, shape, measures):
+        if transform:
+            a, b = transform.world(a), transform.world(b)
+            low = tuple(map(transform.world, low))
+        bottom = max(pt[1] for pt in low)
+        if min(a[1], b[1]) - level > width * scale:
+            continue
+        # A penumbra fica maior e mais clara com a altura. Uma única
+        # direção de luz no mundo mantém todas as figuras na mesma cena.
+        height = max(0., level - bottom)
+        reach = max(height, level - (a[1] + b[1]) / 2 - width * scale)
+        dx, dz = b[0] - a[0], b[2] - a[2]
+        angle = degrees(atan2(dz, dx))
+        radius = (1.45 * width + 12.) * scale + reach * .19
+        length = .76 * hypot(dx, dz) + radius
+        broad = name in ("head", "torso")
+        extremity = name.endswith(("_hand", "_foot"))
+        alpha = (36 if broad else 18) / (1. + reach / (135 * scale))
+        if extremity:
+            alpha += 39. * max(0., 1. - height / (112 * scale))**2
+        x = (a[0]+b[0]) / 2 + .11 * reach
+        z = (a[2]+b[2]) / 2 - .16 * reach
+        yield name, (x, z, length, radius, 53, alpha, angle)
+        for x, y, z in low:
+            dark = max(0., 1. - abs(level-y) / (28. * scale))
+            if dark:
+                size = min(53., max(21., 1.27 * width)) * scale
+                yield name, (x, z, size * 1.46, size, 36, (46 if extremity else 55) * dark, angle)
 
 
 def _grid(p, plane, fade, radius):
@@ -101,11 +126,10 @@ def _grid(p, plane, fade, radius):
 
 def draw(painter, points, camera, level):
     """Desenha antes da figura, sem deslocar o chão quando ela se move."""
-    draw_common(painter, camera, level, ((rings, 1.) for rings in _feet(points)),
-                knees=knee_shadows(points, level))
+    draw_common(painter, camera, level, shadows(points, level))
 
 
-def draw_common(painter, camera, level, feet, radius=_RADIUS, knees=()):
+def draw_common(painter, camera, level, shades, radius=_RADIUS):
     plane = _plane(camera, level)
     if plane is None:
         return
@@ -116,12 +140,8 @@ def draw_common(painter, camera, level, feet, radius=_RADIUS, knees=()):
         _grid(painter, plane, min(1, slope / .12), radius)
         painter.setWorldTransform(plane, True)
         _soft(painter, 300, 0, radius, radius, 119, 39)
-        for foot, scale in feet:
-            _contact(painter, foot, level, scale)
-        for (x, y, z), scale in knees:
-            shade = max(0., 1. - abs(level - y) / (36. * scale))
-            _soft(painter, x, z, 57 * scale, 51 * scale, 45, 72 * shade)
-            _soft(painter, x, z, 34 * scale, 29 * scale, 36, 62 * shade)
+        for _, shade in shades:
+            _soft(painter, *shade)
     finally:
         painter.restore()
 

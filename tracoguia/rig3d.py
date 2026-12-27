@@ -130,11 +130,22 @@ def _lift(right, spine):
     return axis
 
 
+def _hip_forward(p):
+    return _unit(_cross(_UP, _across(p, "hip")), (0., 0., 1.))
+
+
 def _posture(p):
     spine = _spine(p)
     hip = _across(p, "hip")
     shoulder = _across(p, "shoulder")
-    return (tuple(_dot(a, b) for a, b in zip((_UP,) + spine, spine))
+    # A bacia inclina o tronco à frente sem pedir toda a flexão à coluna.
+    # Meça a distância ao arco desse movimento. Inclinações laterais e
+    # para trás mantêm o limite original.
+    forward = _hip_forward(p)
+    front, up = _dot(forward, spine[0]), _dot(_UP, spine[0])
+    tilt = min(radians(58), max(0., atan2(front, up)))
+    lean = up*cos(tilt) + front*sin(tilt)
+    return ((lean,) + tuple(_dot(a, b) for a, b in zip(spine, spine[1:]))
             + (_dot(_RIGHT, hip), hypot(*_cross(hip, spine[0])),
                _dot(_lift(hip, spine), shoulder)))
 
@@ -192,6 +203,58 @@ def _turn(p, origin, keys, axis, angle, torso=True, hands=None):
         return all(v >= limit for v, limit in zip(_posture({**p, **changes}), bounds))
 
     return _bounded(solve, allowed, hands)
+
+
+def _lean_target(p, key, target):
+    """Traduzir uma puxada para baixo em arco, mesmo vista de frente."""
+    center = p["pelvis"]
+    front = _hip_forward(p)
+    start, delta = _sub(p[key], center), _sub(target, p[key])
+    down, advance = delta[1], _dot(delta, front)
+    if down <= 0. or advance <= -.65 * down:
+        return target
+    # Puxar na direção do pivô deixa o ângulo indefinido. Complete a
+    # profundidade com o arco da coluna, sem perder o ajuste de lado.
+    ray = _sub(target, center)
+    span = hypot(start[1], _dot(start, front))
+    if span < _EPS:
+        return target
+    angle = atan2(_dot(start, front), -start[1])
+    goal = atan2(_dot(ray, front), -ray[1])
+    if angle < radians(-12) or angle > radians(90):
+        return target
+    # Perto de uma vertical, não use o azimute do cursor que acabou
+    # de cruzar o pivô. Ali até um pixel pode significar meia-volta.
+    straight = min(1., max(0., (.65 - abs(advance / down)) / .45))
+    arc = min(radians(110), angle + radians(90) * down / span)
+    goal = (1. - straight) * goal + straight * arc
+    side = _cross(front, _UP)
+    direction = _add(_mul(front, sin(goal)), _mul(_UP, cos(goal)))
+    return _add(center, _add(_mul(side, _dot(ray, side)), _mul(direction, span)))
+
+
+def _bow(p, target, hands):
+    """Ao puxar o tórax para a frente, continue o arco pela cintura."""
+    center = p["pelvis"]
+    front = _hip_forward(p)
+
+    def tilt(point):
+        vec = _sub(point, center)
+        return atan2(_dot(vec, front), _dot(vec, _UP))
+
+    waist, chest, goal = tilt(p["waist"]), tilt(p["chest"]), tilt(target)
+    # Preserve o ajuste fino do tórax e deixe o quadril absorver o resto.
+    if goal > max(chest, waist + radians(12)):
+        swing = min(goal, radians(118)) - max(chest, waist + radians(12))
+    elif waist > 0. and goal < min(chest, waist - radians(12)):
+        swing = max(-waist, goal - min(chest, waist - radians(12)))
+    else:
+        return {}
+    # Divida também o deslocamento lateral entre cintura e tórax, em
+    # especial ao arrastar em vista de três quartos.
+    axis, angle = _rotation(_unit(_sub(p["chest"], center)), _unit(_sub(target, center)))
+    fraction = swing / (goal - chest)
+    return _turn(p, center, _PIVOTS["waist"][1], axis, angle * fraction, hands=hands)
 
 
 def _hinge(p, chain):
@@ -373,6 +436,30 @@ def _support(p, key, target, offsets=(0., 0.), hands=None, landings=None, feet=r
     return _bounded(solve, hands=hands)
 
 
+def sit_back(p, target, pin_hands=()):
+    """Recuar a bacia com os dois joelhos e os dois pés no chão."""
+    delta = _sub(target, p["pelvis"])
+    forward = _hip_forward(p)
+    if delta[1] <= 0. or _dot(delta, forward) > delta[1]:
+        return None
+    # As duas coxas precisam da mesma translação, conservando os dois
+    # comprimentos. As soluções formam um círculo perpendicular à diferença
+    # dos vetores das coxas. No caso simétrico, o eixo é a lateral da bacia.
+    left, right = (_sub(p[h], p[k]) for h, k, _, _ in _LEG_CHAINS)
+    lateral = _across(p, "hip")
+    axis = _unit(_sub(left, right), lateral)
+    if _dot(axis, lateral) < 0.:
+        axis = _mul(axis, -1.)
+    if _dot(axis, lateral) < .7:
+        return None
+    radius = hypot(*_rejection(left, axis))
+    angle = min(radians(70), 1.4 * delta[1] / max(1., radius))
+    def solve(t):
+        shift = _sub(_spin(left, axis, t * angle), left)
+        return {k: _add(p[k], shift) for k in rig._SPINE + _ARMS + _HIPS}
+    return dict(p, **_bounded(solve, hands=_hand_support(p, pin_hands)))
+
+
 def plant(points, offsets, pin_hands=()):
     """Leva cada sola ao piso usando o menor deslocamento possível do tronco."""
     p = {k: tuple(v) for k, v in points.items()}
@@ -389,7 +476,10 @@ def move(points, key, x, y, z, locked=True, pin_feet=False, pin_hands=()):
         return p
     delta = _sub(target, p[key])
     hands = _hand_support(p, pin_hands) if locked else None
-    if hands and key == "chest":
+    # De quatro apoios, o tórax gira sobre a bacia e as mãos não saem do
+    # chão. Na mesa, o tronco ainda desce junto com a pélvis.
+    bow = key == "chest" and (not hands or _dot(_spine(p)[0], _hip_forward(p)) > .70)
+    if hands and key == "chest" and not bow:
         # Com apoio, puxar o tórax baixa o corpo. A cintura permanece o pivô
         # para inclinar o tronco e a cabeça ainda pode girar livremente.
         key = "pelvis"
@@ -407,6 +497,10 @@ def move(points, key, x, y, z, locked=True, pin_feet=False, pin_hands=()):
     elif key == "pelvis":
         changes = _translate(p, p, delta)
     elif key in _PIVOTS:
+        if bow or key == "waist":
+            target = _lean_target(p, key, target)
+        if bow:
+            p.update(_bow(p, target, hands))
         pivot, keys = _PIVOTS[key]
         changes = _rotate(p, pivot, keys, target, key, hands)
     else:

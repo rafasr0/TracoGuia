@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Traço Guia</title></head>
 <body>
-<h2>Traço Guia 0.15.0</h2>
+<h2>Traço Guia 0.16.0</h2>
 <p>Use <b>Novo estudo</b> para abrir um manequim inteiro ou <b>Usar tela</b> para criar uma guia e uma camada de pintura no desenho atual.</p>
 <h3>Editar pose 3D</h3>
 <p>Escolha o manequim no alto da janela. Abaixo da área de desenho, use <b>Escolher vista</b> ou arraste o fundo para girar a câmera. A dica acima de <b>Desfazer</b> acompanha a sua seleção.</p>
@@ -10,6 +10,14 @@
 <li><b>Corpo</b> reúne os manequins salvos, o tipo de corpo e as proporções.</li>
 <li><b>Cena</b> permite posicionar, duplicar e remover figuras. Abra <b>Câmera e exibição</b> para ajustar a vista, o piso e a visibilidade dos pontos.</li>
 </ul>
+<h3>Quatro apoios</h3>
+<p>Escolha <b>Pose → Movimento → Realista</b> e <b>Pose inicial → Quatro apoios</b>. Puxe o tórax para baixo. As mãos e os joelhos ficam no lugar e os cotovelos dobram.</p>
+<p>Se quiser montar o gesto, comece em <b>Pose inicial → De joelhos</b>.</p>
+<ol>
+<li>Em <b>Escolher vista → Perfil</b>, arraste a cintura ou o tórax para baixo. Com os dois pés fixos, abaixe a pélvis para recuar em direção aos calcanhares.</li>
+<li>Leve cada pulso para o chão e marque <b>Apoios → Fixar mãos</b>. Você também pode usar <b>Apoios → Mãos no chão</b> para posicionar e fixar as mãos marcadas ou as duas se nenhuma estiver marcada.</li>
+<li>Ajuste a altura do tronco, a posição dos cotovelos e a direção da cabeça. Para mudar o apoio, solte uma mão. Se as medidas impedirem o alcance, tente aproximar os ombros do piso.</li>
+</ol>
 <h3>De joelhos</h3>
 <p>Na aba <b>Pose</b>, escolha <b>Pose inicial → De joelhos</b>. Gire a câmera para ver as canelas de lado. Mova a cintura para inclinar o tronco.</p>
 <p>Para fazer o movimento à mão, comece com a pose <b>Em pé</b>, escolha <b>Realista</b> e deixe os dois pés fixos.</p>
@@ -38,7 +46,7 @@
 <h3>Modo Realista</h3>
 <p>Em <b>Pose → Movimento</b>, troque <b>Articulado</b> por <b>Realista</b>. Mova os pulsos para dobrar os braços e os tornozelos para dobrar as pernas. A palma livre acompanha o antebraço e o pé acompanha a canela quando você o levanta. O editor limita as dobras, o giro do tronco, as inclinações e os movimentos das extremidades.</p>
 <p>Um <b>anel azul</b> indica a articulação no limite. Confira a dica acima de <b>Desfazer</b>. Os limites são aproximados e valem para os movimentos. Ao mudar de modo, a pose atual continua igual. Se já houver uma dobra invertida, selecione o cotovelo ou o joelho e experimente <b>Corrigir dobra</b>. Use <b>Articulado</b> para exagerar o gesto ou <b>Livre (deformar)</b> para esticar os segmentos.</p>
-<p>Para recuar a perna, arraste o <b>tornozelo</b>. Use a <b>ponta do pé</b> para mudar a direção dos dedos. O limite do giro acompanha o joelho e a bacia, mesmo ao agachar. Com pelo menos um lado marcado em <b>Fixar pés</b>, a sola pode deslizar no chão e o arraste para no piso mesmo com a grade oculta.</p>
+<p>Para recuar a perna, arraste o <b>tornozelo</b>. Use a <b>ponta do pé</b> para mudar a direção dos dedos. O limite do giro acompanha o joelho e a bacia, mesmo ao agachar. Ao arrastar a ponta ou o tornozelo, a sola desliza no piso mesmo com os pés soltos e a grade oculta. Se o tornozelo já estiver abaixo da grade, suba a perna ou use <b>Pés no chão</b> antes de girar a ponta.</p>
 <p>O ângulo do tornozelo tem folga ao mover a perna ou a bacia. Para usar o limite mais rígido, marque <b>Pose → Ajustes da pose → Limitar tornozelos</b>. A ponta do pé continua com giro limitado no modo <b>Realista</b>, mesmo ao levantar e encostar a caneta de novo. Se a ponta encobrir o tornozelo, gire a câmera para ver o pé de lado.</p>
 <p>Após aplicar a pose, o painel lembra o modo <b>Realista</b> e a opção <b>Limitar tornozelos</b> durante a sessão. É possível desligar a proteção contra colisões e manter os limites de movimento.</p>
 <p>Em <b>Apoios</b>, marque os dois lados de <b>Fixar pés</b> e clique em <b>Pés no chão</b> para assentar as duas solas. No modo Realista, o editor ajusta a direção dos pés e verifica as dobras de joelhos e tornozelos. Pode aproximar o pé do quadril se faltar alcance. Com a fixação desmarcada, o botão apoia o pé mais baixo e permite que o outro fique no ar. Se uma trava ou uma colisão impedir o apoio, a pose continua intacta.</p>
@@ -86,7 +94,7 @@
 <ol>
 <li>Na aba <b>Guias</b>, clique em <b>Editar pose 3D</b>. Escolha uma pose inicial ou ajuste a atual. A bolinha laranja identifica o ponto selecionado. Clique em <b>Tela cheia</b> ou pressione <b>F11</b>. Em tela cheia, <b>Esc</b> volta à janela e mantém a pose.</li>
 <li>Arraste o fundo claro para girar ao redor do corpo. Ajuste <b>Giro</b> e <b>Altura</b> ou escolha uma das seis vistas. Desmarque <b>Mostrar pontos</b> para conferir o volume sem os controles.</li>
-<li>O piso cinza acompanha a câmera. Desmarque <b>Mostrar chão</b> para escondê-lo no editor. O piso fica na altura inicial ao levantar os pés e permite poses no ar. <b>Pés no chão</b> ajusta as duas solas quando a fixação está ativa. Com a fixação desligada, o botão busca o primeiro apoio e permite que o outro pé fique no ar.</li>
+<li>O piso cinza acompanha a câmera. As sombras do corpo inteiro ficam mais definidas perto dos pontos de apoio e mais suaves nas partes altas. Desmarque <b>Mostrar chão</b> para escondê-lo no editor. O piso fica na altura inicial ao levantar os pés e permite poses no ar. <b>Pés no chão</b> ajusta as duas solas quando a fixação está ativa. Com a fixação desligada, o botão busca o primeiro apoio e permite que o outro pé fique no ar.</li>
 <li>Para apoiar as duas mãos, use <b>Articulado</b> e clique em <b>Apoios → Apoiar na mesa</b>. O editor seleciona o tórax. Puxe a bolinha laranja para baixo e observe os cotovelos. Com os pés fixos, os joelhos também se dobram. Arraste a cintura para inclinar o tronco.</li>
 <li>Em <b>Fixar mãos</b>, marque só <b>Esq.</b> ou <b>Dir.</b> para apoiar um lado. Marcar a caixa mantém a posição atual. O botão <b>Apoiar na mesa</b> posiciona as mãos marcadas, ou ambas se nenhuma estiver marcada. O círculo duplo indica um pulso fixo. Arrastar diretamente o pulso, a mão ou o cotovelo redefine o apoio. O tronco para quando um dos braços atinge o limite de alcance.</li>
 <li>Desmarque <b>Mostrar mesa</b> para ocultar o tampo no editor. Para incluí-lo na camada de construção, marque <b>Traços-guia → Mesa de apoio</b>. Essa opção aparece depois de aplicar uma pose com mesa. A mesa é uma referência visual, sem colisões. As mãos também podem ser fixadas sem criar uma mesa.</li>

@@ -176,20 +176,15 @@ class View:
 
     def paint(self, painter, models, shaded, wire, show_floor):
         if show_floor:
-            feet, knees = [], []
+            shades = []
             radius = 530
             for m, view in zip(models, self.views):
-                t = view.transform
-                width = m.get("proportions", {}).get("leg_width", 100) / 100
-                for point, size in floor3d.knee_shadows(m["points"], t.local_floor, t.shape, width):
-                    knees.append((t.world(point), size * t.scale))
-                for foot in floor3d._feet(m["points"], m.get("proportions", {}).get("foot", 100) / 100):
-                    rings = [[view.transform.world(v) for v in row] for row in foot]
-                    feet.append((rings, view.transform.scale))
-                    x, _, z = rings[0][0]
-                    radius = max(radius, hypot(x - 300, z) + 285)
+                for part, shade in floor3d.shadows(m["points"], self.floor, view.transform):
+                    shades.append((part, shade))
+                    x, z = shade[:2]
+                    radius = max(radius, hypot(x - 300, z) + 260)
             radius = min(radius, 940 / self.camera.factor)
-            floor3d.draw_common(painter, self.camera, self.floor, feet, radius, knees)
+            floor3d.draw_common(painter, self.camera, self.floor, shades, radius)
         for m, view in zip(models, self.views):
             visible = m.get("show_table", True) if shaded else "table" in m["parts"]
             if "table" in m and visible:

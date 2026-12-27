@@ -202,7 +202,9 @@ def _neck(points, sections, head_size, neck_length):
 # arredondam as articulações sem deixar buracos ao dobrar joelhos e cotovelos.
 _UPPER = ((-.16, 7, 8), (-.07, 19, 19), (.12, 22, 22),
           (.46, 20, 21), (1.06, 13, 13))
-_FORE = ((-.10, 8, 9), (.04, 15, 16), (.26, 17, 18), (1.04, 9.5, 8))
+# Antebraço e palma se encontram no eixo do pulso. Estender um além
+# do outro perfuraria o piso ao dobrar o pulso e travaria os dedos.
+_FORE = ((-.10, 8, 9), (.04, 15, 16), (.26, 17, 18), (1., 9.5, 8))
 _THIGH = ((-.13, 19, 21), (.02, 31, 34), (.22, 34, 37),
           (.64, 26, 29), (1.05, 17, 18))
 _SHIN = ((-.09, 13, 14), (.02, 20, 22), (.27, 21, 23),
@@ -246,8 +248,11 @@ def girth(shape, part, t):
     return _gain(shape, *start)
 
 
-def _limb(name, a, b, front, profile, shape, size):
-    right, down, facing = frame(sub(b, a), cross(sub(b, a), front))
+def _limb(name, a, b, basis, profile, shape, size):
+    # Nas pernas use o eixo lateral dos quadris. A frente do tronco
+    # inclinado não deve rolar a canela parada contra o chão.
+    lateral = basis if profile is _THIGH or profile is _SHIN else cross(sub(b, a), basis)
+    right, down, facing = frame(sub(b, a), lateral)
     span = max(1.0, length(sub(b, a)))
     rings = []
     part = name[2:]
@@ -288,7 +293,7 @@ def _hand(prefix, wrist, fingers, size=1.):
     x, z = _horizontal(x, size), _horizontal(z, size)
     span = max(1.0, length(v))
     rings = [ring(offset(wrist, down, span * t), x, z, rx, rz)
-             for t, rx, rz in ((-.04, 9, 8), (.39, 14, 8), (.67, 12, 6), (1, 5, 3))]
+             for t, rx, rz in ((0., 9, 8), (.39, 14, 8), (.67, 12, 6), (1, 5, 3))]
     thumb = 0 if prefix == "l_" else 8
     for i, extension in ((1, 4), (2, 3)):
         rings[i][thumb] = offset(rings[i][thumb], x, extension if thumb == 0 else -extension)
@@ -384,14 +389,14 @@ def foot_mesh(points, side, size=1.):
 def leg_bottom(points, side, shape, width):
     """Contato da coxa e da canela com o piso, incluindo o volume do joelho."""
     a, b, c = (points[side+k] for k in ("hip", "knee", "ankle"))
-    front = _across(points, "hip", sub(points["pelvis"], points["waist"]))[2]
-    return _leg_bottom(side, tuple(a), tuple(b), tuple(c), front, shape, width)
+    right = unit(sub(points["r_hip"], points["l_hip"]), X)
+    return _leg_bottom(side, tuple(a), tuple(b), tuple(c), right, shape, width)
 
 
 @lru_cache(maxsize=256)
-def _leg_bottom(side, a, b, c, front, shape, width):
-    thigh = _limb(side+"thigh", a, b, front, _THIGH, shape, width)
-    shin = _limb(side+"shin", b, c, front, _SHIN, shape, width)
+def _leg_bottom(side, a, b, c, right, shape, width):
+    thigh = _limb(side+"thigh", a, b, right, _THIGH, shape, width)
+    shin = _limb(side+"shin", b, c, right, _SHIN, shape, width)
     return max(pt[1] for part in (thigh, shin) for row in part["rings"] for pt in row)
 
 
@@ -431,8 +436,8 @@ def build(points, parts=None, shape=(0, 0, 0), proportions=()):
                            _hand(prefix, c, tip, ratios.get("hand", 100) / 100)))
         if parts is None or prefix + "leg" in parts:
             a, b, c = (points[prefix + k] for k in ("hip", "knee", "ankle"))
-            front = sections[7][2]
-            pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH, shape, leg),
-                           _limb(prefix + "shin", b, c, front, _SHIN, shape, leg),
+            right = unit(sub(points["r_hip"], points["l_hip"]), X)
+            pieces.extend((_limb(prefix + "thigh", a, b, right, _THIGH, shape, leg),
+                           _limb(prefix + "shin", b, c, right, _SHIN, shape, leg),
                            foot_mesh(points, prefix, ratios.get("foot", 100) / 100)))
     return pieces

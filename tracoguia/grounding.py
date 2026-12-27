@@ -1,6 +1,6 @@
-"""Apoio dos pés no modo Realista. A sola é medida na própria malha do editor."""
+"""Apoio das mãos, joelhos e pés sobre o piso do editor 3D."""
 from functools import partial
-from math import atan2, cos, dist, hypot, radians, sin, sqrt
+from math import acos, atan2, cos, dist, hypot, radians, sin, sqrt
 
 from . import anatomy, body3d as v, collision, rig3d
 
@@ -24,6 +24,14 @@ def kneel(standing, shape, measures):
         length = dist(p[ankle], p[toe])
         flat, _, heel = v.flat_foot(length, size)
         p[knee] = v.offset(p[hip], v.unit((sign * .24, 1., .16)), thigh)
+        # Com quadril estreito e coxas largas, reserve espaço em cada
+        # lado do plano central sem alterar as medidas do personagem.
+        half = abs(p[hip][0] - p["pelvis"][0])
+        for opening in (.34, .46, .60):
+            volume = collision._limb(side+"thigh", p[hip], p[knee], shape, width)
+            if volume.balls[0][3] > half or all(abs(x-p["pelvis"][0]) >= r for x, _, _, r in volume.balls):
+                break
+            p[knee] = v.offset(p[hip], v.unit((sign*opening, 1., .16)), thigh)
         # Abra levemente os braços para deixar espaço nas laterais do tronco.
         arm = [side + k for k in ("elbow", "wrist", "hand")]
         p.update(rig3d._turn(p, p[side+"shoulder"], arm, v.Z, -sign * .09, False))
@@ -48,16 +56,124 @@ def kneel(standing, shape, measures):
     return rig3d._translate(p, p, (0., 85., 45.))
 
 
+def _lean_for_palms(p, arms, floor, reach):
+    """A partir dos joelhos, incline só o necessário para os braços alcançarem."""
+    right, _, front = v._across(p, "hip", v.Y)
+    angle = 0.
+    center = p["pelvis"]
+    for (shoulder, _, _, _), (a, b, _, _) in arms:
+        ray = v.sub(p[shoulder], center)
+        forward = v.dot(ray, front)
+        radius = hypot(forward, ray[1])
+        # Deixe uma pequena flexão disponível em ambos os cotovelos.
+        height = center[1] - (floor - 8. - reach * (a + b))
+        if radius < _EPS or height < -radius:
+            return None
+        angle = max(angle, acos(min(1., height / radius)) - atan2(forward, -ray[1]))
+    changes = rig3d._turn(p, center, rig3d._PIVOTS["waist"][1], right, -angle)
+    return dict(p, **changes)
+
+
+def palms(points, floor, sides, shape, measures, *, extension=.95):
+    """Apoie as palmas selecionadas sem depender do ângulo da câmera."""
+    p = {k: tuple(xyz) for k, xyz in points.items()}
+    chains = [rig3d._MEMBERS[s+"wrist"] for s in sides]
+    arms = [(chain, rig3d._hinge(p, chain)) for chain in chains]
+    if any(floor - 8. - p[c[0]][1] > .99*(h[0] + h[1]) for c, h in arms):
+        if not all(anatomy.kneeling(p, s, floor) for s in ("l_", "r_")):
+            return None
+        p = _lean_for_palms(p, arms, floor, extension)
+        if p is None:
+            return None
+    right, _, front = v._across(p, "shoulder", v.Y)
+    sizes = tuple(sorted(dict(measures).items()))
+    trunk = collision._trunk(tuple(p[k] for k in collision._CORE), shape, sizes)[0]
+    width = dict(sizes).get("arm_width", 100) / 100
+    for (shoulder, elbow, wrist, fingers), (a, b, _, _) in arms:
+        if all(abs(p[k][1] - floor + 8.) < _EPS for k in (wrist, fingers)):
+            continue
+        sign = -1. if shoulder.startswith("l_") else 1.
+        origin = p[shoulder]
+        # Um pouco à frente e para fora do ombro. O braço não deve
+        # esticar nem escolher uma dobra para dentro do tronco.
+        best = None
+        for spread, back in ((12., .85), (24., .5), (40., .3), (58., .25)):
+            target = v.offset(v.offset(origin, right, sign * spread), front, 19.)
+            dest = anatomy.wrist_target(p, wrist, (target[0], floor, target[2]), floor - 8.)
+            chord = v.sub(dest, origin)
+            reach, axis = v.length(chord), v.unit(chord)
+            if not abs(a-b) + _EPS < reach < a+b - _EPS:
+                continue
+            out = v.sub(v.mul(right, sign), v.mul(front, back))
+            pole = v.unit(rig3d._rejection(out, axis), rig3d._normal(axis))
+            bend = rig3d._bend(origin, axis, reach, (a, b, axis, pole))
+            arm = collision._limb(shoulder[:2]+"upper_arm", origin, bend, shape, width)
+            overlap = collision._depth(trunk, arm, True)
+            if best is None or overlap < best[0]:
+                best = overlap, dest, bend
+            if overlap == 0.:
+                break
+        if best is None:
+            return None
+        _, dest, p[elbow] = best
+        p[fingers] = v.offset(dest, front, dist(p[wrist], p[fingers]))
+        p[wrist] = dest
+    if not rig3d.valid(p) or anatomy.upper_floor(p, floor, shape, measures):
+        return None
+    return p
+
+
+def on_fours(kneeling, floor, shape, measures):
+    """Escolha a menor mudança da bacia que permita os quatro apoios."""
+    length = dist(kneeling["l_hip"], kneeling["l_knee"])
+    width = measures.get("leg_width", 100) / 100
+    size = measures.get("foot", 100) / 100
+    sides = ("l_", "r_")
+    for amount in (0., .14, .26, .38, .50):
+        target = v.offset(kneeling["pelvis"], v.Y, amount * length)
+        base = rig3d.sit_back(kneeling, target) if amount else kneeling
+        if base is None or anatomy.knee_floor(base, floor, shape, width):
+            continue
+        best = None
+        for extension in (.95, .88, .8):
+            pose = palms(base, floor, sides, shape, measures, extension=extension)
+            if pose is None or anatomy.excess(pose, floor, size, True):
+                continue
+            overlap = collision.arm_overlap(pose, shape, measures)
+            if best is None or overlap < best[0]:
+                best = overlap, pose
+            if not overlap:
+                break
+        if best is not None:
+            p = best[1]
+            break
+    else:
+        return None
+    # Incline a cabeça em relação ao pescoço de cada personagem. Uma
+    # direção absoluta força a cervical de quem tem os braços longos.
+    axis = rig3d._across(p, "shoulder")
+    neck = v.sub(p["neck"], p["chest"])
+    for angle in (36, 24, 12, 0):
+        look = rig3d._spin(neck, axis, -radians(angle))
+        q = rig3d.move(p, "head", *v.add(p["neck"], look))
+        if not anatomy.upper_floor(q, floor, shape, measures):
+            return q
+    return p
+
+
 class _Foot:
     def __init__(self, p, chain, size, floor, front, both):
         hip, knee, ankle, toe = chain
-        self.chain = chain
+        self.chain, self.size = chain, size
         a, b = p[ankle], p[toe]
         self.heel, self.ball = v.foot_pads(a, b, size)
         self.sole = max(self.heel, self.ball)
         self.floor = floor
         self.sign = -1 if hip.startswith("l_") else 1
-        self.folded = anatomy.kneeling(p, hip[:2], floor)
+        # Se a figura inteira estiver no ar, estime a posição do piso no
+        # primeiro contato. Um chute isolado não deve recolher os dedos.
+        lowest = max(max(v.foot_pads(p[a], p[t], size)) for _, _, a, t in rig3d._LEG_CHAINS)
+        self.folded = anatomy.kneeling(p, hip[:2], min(floor, lowest))
         if self.folded:
             front = v.mul(front, -1.)
             self.sign *= -1
@@ -82,8 +198,8 @@ class _Foot:
         self.forward = v.add(v.mul(front, cos(yaw)), v.mul(right, self.sign * sin(yaw)))
         # A pose inicial tem os dedos ligeiramente abaixo do calcanhar.
         # Não deslize um pé já apoiado para corrigir o outro.
-        self.stable = (aligned and abs(self.sole - floor) < _EPS
-                       and abs(self.heel - self.ball) < 5.6)
+        self.flat = aligned and abs(self.heel - self.ball) < 5.6
+        self.stable = self.flat and abs(self.sole - floor) < _EPS
         if self.stable:
             self.delta, self.height = axis, self.sole - a[1]
         elif self.folded and abs(self.sole - floor) < _EPS and abs(self.heel - self.ball) < 5.6:
@@ -151,6 +267,22 @@ class _Foot:
 
 def _candidates(p, feet, supports, hands):
     center = p["pelvis"]
+    if (len(feet) == 2 and not hands and all(f.flat for f in feet)
+            and abs(feet[0].sole - feet[1].sole) < _EPS):
+        # Se só a altura mudou, não recalcule o plano de dobra nem o rumo
+        # das pontas. Isso também conserva a pose perto do eixo da câmera.
+        yield rig3d._translate(p, p, (0., feet[0].floor - feet[0].sole, 0.))
+    if len(feet) == 1 and not hands:
+        f = feet[0]
+        _, _, ankle, toe = f.chain
+        if f.shift < -_EPS and all(max(v.foot_pads(p[a], p[t], f.size)) > f.floor
+                                   for _, _, a, t in rig3d._LEG_CHAINS):
+            # Se a figura toda afundou, tentar erguer só o tornozelo
+            # dobraria a perna de apoio sobre ela mesma. Preserve o gesto
+            # da perna livre e recupere a figura pelo lado escolhido.
+            q = rig3d._translate(p, p, (0., f.shift, 0.))
+            q[toe] = v.add(q[ankle], f.delta)
+            yield q
     if not supports:
         # Pés soltos deslocam a pose inteira até o primeiro apoio. Um pé
         # intencionalmente no ar conserva o seu gesto.
@@ -235,8 +367,7 @@ def settle(models, index, protect=True):
     p = {key: tuple(value) for key, value in model["points"].items()}
     size = model.get("proportions", {}).get("foot", 100) / 100
     floor = model["floor_level"]
-    _, _, front = v._across(p, "hip", v.sub(p["pelvis"], p["waist"]))
-    front = v.unit((front[0], 0., front[2]), v.Z)
+    _, _, front = v._across(p, "hip", v.Y)
     supports = rig3d.read_feet(model)
     feet = [_Foot(p, chain, size, floor, front, len(supports) == 2)
             for chain in rig3d._LEG_CHAINS if not supports or chain[0][:2] in supports]

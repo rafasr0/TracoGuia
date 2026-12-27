@@ -97,6 +97,7 @@ def shot(widget, name):
 
 runpy.run_path("tests/contacts.py")["test"](shot, log)
 runpy.run_path("tests/feet.py")["test"](shot, log)
+runpy.run_path("tests/floor_pose.py")["test"](app, shot, log)
 runpy.run_path("tests/supports.py")["test"](app, shot, log)
 runpy.run_path("tests/poses.py")["test"](app, shot, log)
 runpy.run_path("tests/library_cases.py")["test"](log)
