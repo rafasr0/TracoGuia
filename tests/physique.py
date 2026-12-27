@@ -15,7 +15,8 @@ def test(app, shot, log):
     editor.resize(850, 850)
     b = editor.board
     old = deepcopy(b.config())
-    editor.physique.click()
+    editor.pages.setCurrentIndex(1)
+    assert editor.physique.isChecked()
     editor.base_box.setCurrentIndex(1)
     assert b.members()[0]["base"] == 1
     editor.positions["fat"][0].setValue(-58)
@@ -88,7 +89,8 @@ def test(app, shot, log):
                            - scene3d.FLOOR) < .01
     editor = PoseEditor(cfg)
     editor.resize(1190, 850)
-    editor.physique.click()
+    editor.pages.setCurrentIndex(1)
+    assert editor.physique.isChecked()
     shot(editor, "tipos-de-corpo")
     editor.set_camera(-27, 14)
     editor.switch_model(2)
@@ -135,7 +137,8 @@ def test(app, shot, log):
     assert saved["scene"]["models"][1]["top"] == 2
     editor = PoseEditor(saved)
     editor.resize(1190, 850)
-    editor.physique.click()
+    editor.pages.setCurrentIndex(1)
+    assert editor.physique.isChecked()
     shot(editor, "corpo-roupa")
     editor.reject()
     panel._doc = lambda: None

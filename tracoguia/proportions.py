@@ -103,13 +103,14 @@ def resize(points, previous, desired, pin_feet=True, pin_hands=()):
         q[left] = _add(p[left], _sub(shift, delta))
         q[right] = _add(p[right], _add(shift, delta))
 
+    feet = rig3d.foot_sides(pin_feet)
     supports = []
     for chain in rig3d._CHAINS:
         root, joint, end, tip = chain
         leg = root.endswith("_hip")
         first = ratio["thigh" if leg else "upper_arm"]
         second = ratio["shin" if leg else "forearm"]
-        fixed = pin_feet if leg else root[:2] in pin_hands
+        fixed = root[:2] in (feet if leg else pin_hands)
         if fixed:
             a, b, axis, hint = rig3d._hinge(p, chain)
             supports.append((chain, (a * first, b * second, axis, hint)))

@@ -2,6 +2,7 @@
 import runpy
 from pathlib import Path
 from PyQt5.QtCore import QEventLoop, QPointF, QTimer
+from PyQt5.QtGui import QFontMetrics
 from PyQt5.QtWidgets import QAction
 from tracoguia import layers
 from tracoguia import rig3d as rig, guides, clothes
@@ -95,6 +96,7 @@ def shot(widget, name):
     assert widget.grab().save(str(Path("local", name + ".png").resolve()))
 
 runpy.run_path("tests/contacts.py")["test"](shot, log)
+runpy.run_path("tests/supports.py")["test"](app, shot, log)
 runpy.run_path("tests/poses.py")["test"](app, shot, log)
 runpy.run_path("tests/library_cases.py")["test"](log)
 runpy.run_path("tests/reuse.py")["test"](app, shot, log)
@@ -107,10 +109,12 @@ for i, name in enumerate(["Personagem", "Roupa", "Cores"]):
     if img.is_file():
         app.writeSetting("tracoguia", "ref%d" % i, img.as_posix())
 panel = StudyDock()
-panel.resize(243, 620)
+panel.resize(227, 620)
 spin()
 shot(panel, "painel")
-panel.expand.click()
+assert panel.quick.isVisibleTo(panel) and not panel.expand.isChecked()
+panel._quick(3)
+assert panel.expand.isChecked() and panel.checks["l_arm"].accessibleName() == "Braço esquerdo"
 panel._quick(1)
 assert panel._values()[0]["parts"] == ["skeleton"]
 panel.checks["r_leg"].click()
@@ -128,6 +132,11 @@ panel.expand.click()
 panel.tabs.setCurrentIndex(2)
 spin()
 shot(panel, "referencias")
+bar = panel.tabs.tabBar()
+bold = bar.font()
+bold.setBold(True)
+assert bar.tabRect(2).width() >= QFontMetrics(bold).horizontalAdvance(panel.tabs.tabText(2)) + 10
+panel.resize(243, 620)
 for i in range(3):
     panel.refs.category.setCurrentIndex(i)
     preview = panel.refs.preview
@@ -156,12 +165,20 @@ log("PASS prévia")
 editor = PoseEditor(dict(guides.default(), top=2, bottom=1))
 editor.resize(813, 780)
 shot(editor, "editor")
-for section in (editor.supports, editor.adjust, editor.visual):
-    assert not section.isChecked() and section.content.isHidden()
-    section.click()
-    assert section.isChecked() and not section.content.isHidden()
-    assert sum(not g.content.isHidden() for g in (editor.supports, editor.adjust, editor.visual)) == 1
-editor.visual.click()
+assert [editor.pages.tabText(i) for i in range(editor.pages.count())] == ["Pose", "Corpo", "Cena"]
+for page, (first, second) in enumerate(((editor.supports, editor.adjust),
+                                        (editor.physique, editor.measure_section),
+                                        (editor.arrange, editor.visual))):
+    editor.pages.setCurrentIndex(page)
+    assert first.isChecked() and not first.content.isHidden() and second.content.isHidden()
+    assert all(w.isVisibleTo(editor) for w in (editor.model_box, editor.undo_btn, editor.apply_btn,
+                                                editor.fullscreen_btn, editor.views))
+    second.click()
+    assert not first.isChecked() and first.content.isHidden()
+    assert second.isChecked() and not second.content.isHidden()
+    first.click()
+    assert not second.isChecked() and second.content.isHidden()
+editor.pages.setCurrentIndex(0)
 assert editor.flip.isHidden()
 editor.board.select("r_elbow")
 editor.adjust.click()
@@ -307,7 +324,7 @@ squat.show()
 spin()
 base_size = squat.size()
 b = squat.board
-assert b.pin_feet and squat.pin.isChecked() and b.active == "pelvis"
+assert b.pin_feet == ("l_", "r_") and all(c.isChecked() for c in squat.foot_checks.values()) and b.active == "pelvis"
 feet = ("l_foot", "r_foot", "l_ankle", "r_ankle")
 for i in range(5):
     squat.load_pose(i + 1)
@@ -363,11 +380,12 @@ squat.undo()
 squat.z.setValue(52)
 assert b.points["pelvis"][2] == 52 and all(b.points[k] == old[k] for k in feet)
 squat.undo()
-squat.pin.click()
+for check in squat.foot_checks.values():
+    check.click()
 b.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Down, Qt.ShiftModifier))
 assert b.points["r_foot"][1] > old["r_foot"][1]
 squat.mode.setCurrentIndex(1)
-assert not squat.pin.isEnabled()
+assert not any(c.isEnabled() for c in squat.foot_checks.values())
 squat.reject()
 log("PASS apoio nas setas e na profundidade, soltar pés e modo livre")
 
@@ -411,7 +429,7 @@ desk.set_camera(48, 15)
 model = desk.board
 shot(desk, "antes-mesa")
 assert model.table is None and model.pin_hands == ()
-desk.supports.click()
+desk.supports.setChecked(True)
 desk.table_btn.click()
 assert model.pin_hands == ("l_", "r_") and model.table and model.show_table
 assert model.active == "chest"
@@ -633,8 +651,9 @@ before = data(doc, guide)
 def simulate():
     dialog = panel.findChild(PoseEditor)
     assert not dialog.board.show_floor and dialog.board.floor_level == 791.25
-    assert not dialog.pin.isChecked() and dialog.board.frame == [.92, 0., 5.]
-    dialog.pin.click()
+    assert not any(c.isChecked() for c in dialog.foot_checks.values()) and dialog.board.frame == [.92, 0., 5.]
+    for check in dialog.foot_checks.values():
+        check.click()
     dialog.floor.click()
     dialog.mode.setCurrentText("Realista")
     dialog.load_pose(3)

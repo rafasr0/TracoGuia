@@ -15,7 +15,8 @@ LABELS = dict(zip(_SPINE, ("Cabeça", "Pescoço", "Tórax", "Cintura", "Pélvis"
 for side, suffix in zip(_SIDES, ("esquerda", "direita")):
     for joint, label in zip(_ARM + _LEG, ("Ombro", "Cotovelo", "Pulso", "Mão",
                                          "Quadril", "Joelho", "Tornozelo", "Pé")):
-        LABELS[side + joint] = f"{label} ({suffix})"
+        direction = suffix if joint == "hand" else suffix[:-1] + "o"
+        LABELS[side + joint] = f"{label} {direction}"
 
 
 def _pose(spine, left_arm, left_leg, right_arm=None, right_leg=None):

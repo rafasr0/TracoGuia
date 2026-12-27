@@ -360,6 +360,9 @@ class Guard:
 
     def move(self, original, key, start, target, *, pins=(), pin_feet=False, pin_hands=()):
         floor = self.transform.local_floor
+        supports = rig3d.foot_sides(pin_feet)
+        lower = (len(supports) == 1
+                 and (key in ("pelvis", "l_hip", "r_hip") or (key == "chest" and pin_hands)))
         slide = self.realistic and pin_feet and key not in pins and key.endswith(("_ankle", "_foot"))
         if slide and key.endswith("_ankle"):
             slide = not any(k in pins for k in rig3d._MEMBERS[key][1:])
@@ -368,8 +371,13 @@ class Guard:
         def solve(pos):
             if slide:
                 pos = goal if pos == target else anatomy.floor_target(original, key, pos, floor, self.foot_size)
-            return locks.move(original, key, *pos, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
+            q = locks.move(original, key, *pos, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
+            if lower:
+                q = anatomy.slide_free_leg(q, supports[0], floor, self.foot_size, pins, original)
+            return q
 
+        if not self.realistic and not self.enabled:
+            return solve(target), target, None
         wrist = key if key.endswith("_wrist") and key[:2]+"elbow" not in pins else None
         follow = None
         if (self.realistic and key.endswith(("_wrist", "_ankle"))

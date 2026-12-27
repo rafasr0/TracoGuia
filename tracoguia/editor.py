@@ -14,7 +14,7 @@ from . import anatomy, collision, grounding, locks
 from .library import Library, PoseLibrary
 from .shelf import LibraryDialog, PoseDialog
 from .camera import Camera
-from .sections import Section, primary
+from .sections import Section, primary, tabs
 
 
 def copy_points(points):
@@ -53,7 +53,7 @@ class Board(QWidget):
         if self.floor_level is None:
             self.floor_level = floor3d.ground_y(self.points)
         self.rotating = None
-        self.pin_feet = settings.get("pin_feet", True)
+        self.pin_feet = rig3d.read_feet(settings)
         self.pin_hands = tuple(settings.get("pin_hands", ()))
         self.table, self.show_table = settings.get("table"), settings.get("show_table", True)
         self.active = "chest" if self.pin_hands else "pelvis"
@@ -87,12 +87,11 @@ class Board(QWidget):
         models = self.models[:]
         m = dict(models[self.index], points=self.points if points is None else points,
                  floor_level=self.floor_level)
-        for field in ("pin_hands", "pin_feet", "show_table", "table"):
+        for field in ("pin_hands", "show_table", "table"):
             m.pop(field, None)
         if self.pin_hands:
             m["pin_hands"] = list(self.pin_hands)
-        if not self.pin_feet:
-            m["pin_feet"] = False
+        rig3d.write_feet(m, self.pin_feet)
         if self.table is not None:
             m["table"] = self.table
             if not self.show_table:
@@ -118,7 +117,7 @@ class Board(QWidget):
         self.models, self.index = models, index
         m = self.models[index]
         self.points = copy_points(m["points"])
-        self.pin_feet = m.get("pin_feet", True)
+        self.pin_feet = rig3d.read_feet(m)
         self.pin_hands = tuple(m.get("pin_hands", ()))
         self.table, self.show_table = m.get("table"), m.get("show_table", True)
         self.floor_level = m["floor_level"]
@@ -250,7 +249,9 @@ class Board(QWidget):
                 p.drawEllipse(at, radius-2.5, radius-2.5)
             for key in sorted(self.points, key=lambda name: (name == self.active, camera.project(self.points[name])[2])):
                 at = self.dot(key, camera)
-                if self.linked and key.endswith("_wrist") and key[:2] in self.pin_hands:
+                marked = (key.endswith("_wrist") and key[:2] in self.pin_hands
+                          or key.endswith("_ankle") and self.pin_feet == (key[:2],))
+                if self.linked and marked:
                     p.setPen(QPen(QColor("#17675f"), 1.6))
                     p.setBrush(QColor(26, 152, 125, 45))
                     p.drawEllipse(at, 10.5, 10.5)
@@ -316,7 +317,7 @@ class Board(QWidget):
         self.setCursor(Qt.ClosedHandCursor)
 
     def solve(self, original, target):
-        if self.linked and (self.protect or self.realistic):
+        if self.linked and (self.protect or self.realistic or len(self.pin_feet) == 1):
             guard = collision.Guard(self.members(), self.index, enabled=self.protect,
                                     realistic=self.realistic)
             # A caneta pode contornar um obstáculo no mesmo gesto. A cinemática
@@ -435,18 +436,32 @@ class PoseEditor(QDialog):
         self.previous, self.future = [], []
         self.board = Board(config)
         main = QHBoxLayout(self)
+        main.setContentsMargins(12, 10, 12, 10)
         main.setSpacing(15)
-        main.addWidget(self.board, 1)
+        stage = QVBoxLayout()
+        stage.addWidget(self.board, 1)
+        main.addLayout(stage, 1)
         sidebar = QWidget()
-        scroll = QScrollArea()
-        scroll.setFrameShape(QScrollArea.NoFrame)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setFixedWidth(max(244, self.fontMetrics().horizontalAdvance("Fixar pés ao mover o quadril") + 56))
-        side = QVBoxLayout(sidebar)
-        side.setSpacing(8)
-        side.setContentsMargins(0, 4, 0, 2)
-        scroll.setWidget(sidebar)
+        sidebar.setFixedWidth(max(266, self.fontMetrics().horizontalAdvance("Proporções do manequim") + 98))
+        rail = QVBoxLayout(sidebar)
+        rail.setContentsMargins(0, 0, 0, 0)
+        rail.setSpacing(6)
+        self.pages = tabs("Ferramentas do editor 3D")
+
+        def page(title):
+            area = QScrollArea()
+            area.setFrameShape(QScrollArea.NoFrame)
+            area.setWidgetResizable(True)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            contents = QWidget()
+            layout = QVBoxLayout(contents)
+            layout.setSpacing(6)
+            layout.setContentsMargins(1, 5, 1, 2)
+            area.setWidget(contents)
+            self.pages.addTab(area, title)
+            return layout
+
+        side, body, scene = page("Pose"), page("Corpo"), page("Cena")
 
         def label(text, bold=False):
             item = QLabel(text)
@@ -490,14 +505,13 @@ class PoseEditor(QDialog):
         self.model_box = menu("Manequim ativo")
         self.model_box.activated[int].connect(self.switch_model)
         self.board.choose_model.connect(self.switch_model)
-        side.addWidget(self.model_box)
+        choose.addWidget(self.model_box, 1)
         self.library_btn = action("Meus manequins…", self.open_library)
         self.library_btn.setToolTip("Salve este personagem ou traga um manequim de outro desenho.")
-        choose.addWidget(self.library_btn, 1)
+        body.addWidget(self.library_btn)
         self.add_btn = action("+ Adicionar", self.add_model)
         self.add_btn.setToolTip("Adicionar um manequim à mesma cena 3D.")
         choose.addWidget(self.add_btn)
-        side.addLayout(choose)
         self.presets = menu("Pose inicial")
         self.presets.addItem("Pose inicial…")
         self.presets.addItems(rig.PRESETS)
@@ -511,10 +525,24 @@ class PoseEditor(QDialog):
         self.views = menu("Vista da câmera")
         self.views.addItems(["Escolher vista…", "Frente", "Três quartos", "Perfil", "Costas", "De cima", "De baixo"])
         self.views.activated[int].connect(self.view_preset)
-        side.addWidget(self.views)
+        view_row = QHBoxLayout()
+        self.views.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.views.setFixedWidth(max(142, self.fontMetrics().horizontalAdvance("Escolher vista…") + 48))
+        view_row.addWidget(self.views)
         self.instructions = label("")
-        side.addWidget(self.instructions)
-        side.addSpacing(9)
+        self.instructions.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.instructions.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        view_row.addWidget(self.instructions, 1)
+        stage.addLayout(view_row)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("Movimento"))
+        self.mode = menu("Movimento")
+        self.mode.addItems(["Articulado", "Livre (deformar)", "Realista"])
+        self.mode.setToolTip("Realista limita as dobras. Articulado conserva os comprimentos. Livre permite esticar.")
+        self.mode.currentIndexChanged.connect(self.mode_changed)
+        mode_row.addWidget(self.mode, 1)
+        side.addLayout(mode_row)
+        side.addSpacing(3)
         point_row = QHBoxLayout()
         mark = QLabel("●")
         mark.setStyleSheet("color: #ce6734; font-size: 14px;")
@@ -536,11 +564,12 @@ class PoseEditor(QDialog):
         side.addWidget(self.joint)
         self.help = label("")
         self.help.setTextFormat(Qt.PlainText)
-        self.help.setMinimumHeight(self.fontMetrics().lineSpacing() * 3)
-        self.help.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        side.addWidget(self.help)
+        self.help.setMinimumHeight(self.fontMetrics().lineSpacing() * 3 + 6)
+        self.help.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        self.help.setStyleSheet("QLabel { padding: 3px 8px; border-left: 3px solid #349589;"
+                               " background: rgba(48,150,133,18); }")
 
-        group = []
+        group, body_group, scene_group = [], [], []
         self.positions, self.position_start = {}, None
 
         def slider(section, field, title, limits):
@@ -551,7 +580,7 @@ class PoseEditor(QDialog):
             bar.valueChanged.connect(lambda value, key=field: self.move_position(key, value))
             bar.sliderReleased.connect(self.finish_position)
             self.positions[field] = bar, number
-        self.physique = Section(side, "Tipo de corpo", group)
+        self.physique = Section(body, "Tipo de corpo", body_group)
         self.base_box = menu("Base do corpo")
         self.base_box.addItems(["Base neutra", "Base masculina", "Base feminina"])
         self.base_box.currentIndexChanged.connect(lambda value: self.move_position("base", value))
@@ -564,17 +593,9 @@ class PoseEditor(QDialog):
         self.reset_body = action("Restaurar corpo", self.reset_physique)
         self.reset_body.setToolTip("Voltar à base neutra e à altura de 100%, mantendo a pose e a posição.")
         self.physique.box.addWidget(self.reset_body)
-        measure_ui.build(self, side, group, menu, action)
-
-        def focus_measures(opened):
-            self.instructions.setVisible(not opened)
-            for i in range(point_row.count()):
-                point_row.itemAt(i).widget().setVisible(not opened)
-            self.joint.setVisible(not opened)
-            self.update_tip()
-
-        self.measure_section.toggled.connect(focus_measures)
-        self.arrange = Section(side, "Posição na cena", group)
+        measure_ui.build(self, body, body_group, menu, action)
+        self.measure_section.toggled.connect(self.update_tip)
+        self.arrange = Section(scene, "Posição na cena", scene_group)
         for field, title in (("x", "Lado"), ("z", "Distância"), ("y", "Elevação"), ("turn", "Girar corpo")):
             slider(self.arrange, field, title, scene3d.LIMITS[field])
         self.positions["z"][0].setToolTip("Valores positivos trazem o corpo para a frente da cena.")
@@ -589,25 +610,36 @@ class PoseEditor(QDialog):
         self.arrange.box.addLayout(manage)
         self.supports = Section(side, "Apoios", group)
         supports = self.supports.box
-        self.pin = QCheckBox("Fixar pés ao mover o quadril")
-        self.pin.setChecked(self.board.pin_feet)
-        self.pin.setToolTip("Mantém cada pé onde você o colocou. Para apoiar os dois na grade, use Pés no chão.")
-        self.pin.toggled.connect(self.pin_changed)
-        supports.addWidget(self.pin)
+
+        def support_row(feet):
+            row = QHBoxLayout()
+            title = QLabel("Fixar pés" if feet else "Fixar mãos")
+            title.setMinimumWidth(title.fontMetrics().horizontalAdvance("Fixar mãos") + 4)
+            row.addWidget(title, 1)
+            checks = {}
+            for prefix, label, suffix in (("l_", "Esq.", "esquerd"), ("r_", "Dir.", "direit")):
+                check = QCheckBox(label)
+                part = "pé " + suffix + "o" if feet else "mão " + suffix + "a"
+                check.setAccessibleName("Fixar " + part)
+                check.setToolTip("Mantém o " + part + " no lugar ao mover a bacia." if feet else
+                                 "Mantém a " + part + " no lugar ao mover o tronco.")
+                check.setMinimumHeight(28)
+                check.setStyleSheet("""
+                    QCheckBox { padding: 2px 6px; border: 1px solid rgba(120,130,134,65);
+                                border-radius: 4px; }
+                    QCheckBox:checked { background: rgba(48,150,133,38); border-color: #399586; }
+                    QCheckBox:hover, QCheckBox:focus { border-color: palette(highlight); }
+                """)
+                check.toggled.connect(self.support_changed)
+                checks[prefix] = check
+                row.addWidget(check)
+            supports.addLayout(row)
+            return checks
+
+        self.foot_checks = support_row(True)
         self.ground_btn = action("Pés no chão", self.ground)
         supports.addWidget(self.ground_btn)
-        hand_row = QHBoxLayout()
-        hand_row.addWidget(QLabel("Fixar mãos"))
-        self.hand_checks = {}
-        for prefix, title, name in (("l_", "Esq.", "esquerda"), ("r_", "Dir.", "direita")):
-            check = QCheckBox(title)
-            check.setAccessibleName("Fixar mão " + name)
-            check.setToolTip("Fixar a mão " + name + " na posição atual ao mover o tronco.")
-            check.setChecked(prefix in self.board.pin_hands)
-            self.hand_checks[prefix] = check
-            check.toggled.connect(self.hand_changed)
-            hand_row.addWidget(check)
-        supports.addLayout(hand_row)
+        self.hand_checks = support_row(False)
         self.table_btn = action("Apoiar na mesa", self.place_hands)
         self.table_btn.setToolTip("Apoia as mãos marcadas. Se nenhuma estiver marcada, usa as duas.")
         supports.addWidget(self.table_btn)
@@ -618,14 +650,8 @@ class PoseEditor(QDialog):
         self.clear_pins = action("Soltar pontos fixos", lambda: self.set_pins(()))
         supports.addWidget(self.clear_pins)
 
-        self.adjust = Section(side, "Ajustes do corpo", group)
+        self.adjust = Section(side, "Ajustes da pose", group)
         fine = self.adjust.box
-        self.mode = menu("Movimento")
-        self.mode.addItems(["Articulado", "Livre (deformar)", "Realista"])
-        self.mode.setToolTip("Realista limita a amplitude e o sentido das dobras. "
-                             "Articulado conserva os comprimentos. Livre permite esticar.")
-        self.mode.currentIndexChanged.connect(self.mode_changed)
-        fine.addWidget(self.mode)
         self.collision_check = QCheckBox("Evitar colisões")
         self.collision_check.setChecked(True)
         self.collision_check.setToolTip(
@@ -647,7 +673,7 @@ class PoseEditor(QDialog):
         self.repair.setToolTip("Reconecta os membros usando suas proporções. Use Desfazer para voltar.")
         fine.addWidget(self.repair)
 
-        self.visual = Section(side, "Câmera e exibição", group)
+        self.visual = Section(scene, "Câmera e exibição", scene_group)
         view = self.visual.box
         self.yaw, self.yaw_label = control(view, 180, "Giro")
         self.pitch, self.pitch_label = control(view, 85, "Altura")
@@ -672,8 +698,8 @@ class PoseEditor(QDialog):
         self.board.selection.connect(self.update_tip)
         self.board.moved.connect(self.point_status)
         self.board.contact_changed.connect(self.update_tip)
-        self.mode_changed(0)
-        side.addStretch()
+        for layout in (side, body, scene):
+            layout.addStretch()
         controls = QHBoxLayout()
         self.undo_btn = action("Desfazer", self.undo)
         self.redo_btn = action("Refazer", self.redo)
@@ -687,7 +713,6 @@ class PoseEditor(QDialog):
         self.apply_btn.setDefault(True)
         primary(self.apply_btn)
         # Os comandos globais ficam fora da rolagem em telas pequenas.
-        rail = QVBoxLayout()
         head = QHBoxLayout()
         self.heading = title = label("Pose 3D", True)
         f = title.font()
@@ -699,15 +724,23 @@ class PoseEditor(QDialog):
         self.window_geometry = None
         head.addWidget(self.fullscreen_btn)
         rail.addLayout(head)
-        rail.addWidget(scroll, 1)
+        rail.addLayout(choose)
+        rail.addWidget(self.pages, 1)
+        self.help.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        rail.addWidget(self.help)
         rail.addLayout(controls)
         confirm = QHBoxLayout()
         confirm.addWidget(action("Cancelar", self.reject), 2)
         confirm.addWidget(self.apply_btn, 3)
         rail.addLayout(confirm)
-        main.addLayout(rail)
+        main.addWidget(sidebar)
         screen = parent.screen() if parent else QApplication.primaryScreen()
         size = screen.availableGeometry().size()
+        self.pages.currentChanged.connect(self.update_tip)
+        self.supports.setChecked(True)
+        self.physique.setChecked(True)
+        self.arrange.setChecked(True)
+        self.mode_changed(0)
         self.sync_models()
         preferred = 1180 if scene3d.width(self.board.models) == scene3d.WIDTH else 825
         self.resize(min(preferred, int(size.width() * .85)), min(850, int(size.height() * .88)))
@@ -730,7 +763,7 @@ class PoseEditor(QDialog):
         self.model_box.setCurrentIndex(b.index)
         self.remove_btn.setEnabled(len(b.models) > 1)
         self.arrange.summary("%d na cena" % len(b.models) if len(b.models) > 1 else "")
-        self.instructions.setText("Arraste o corpo entre os pontos para mover no chão. O fundo gira a câmera."
+        self.instructions.setText("Arraste o corpo para mover ou o fundo para girar."
                                   if len(b.models) > 1 else "Arraste o fundo para girar a câmera.")
         self.sync_position()
         self.sync_supports()
@@ -889,7 +922,7 @@ class PoseEditor(QDialog):
 
         def attempt(values):
             candidate = proportions.resize(source["points"], previous, values,
-                                           pin_feet=b.pin_feet and b.linked,
+                                           pin_feet=b.pin_feet if b.linked else (),
                                            pin_hands=b.pin_hands if b.linked else ())
             return candidate if candidate is not None and b.allows(candidate) else None
 
@@ -1085,34 +1118,37 @@ class PoseEditor(QDialog):
         self.point_status()
         self.collision_check.setEnabled(self.board.linked)
         self.collision_changed(self.collision_check.isChecked())
-        self.pin.setEnabled(self.board.linked)
         self.table_btn.setEnabled(self.board.linked)
-        for check in self.hand_checks.values():
+        for check in (*self.foot_checks.values(), *self.hand_checks.values()):
             check.setEnabled(self.board.linked)
-        self.pin_changed(self.pin.isChecked())
+        self.support_summary()
 
-    def hand_changed(self):
-        self.board.pin_hands = tuple(s for s, check in self.hand_checks.items() if check.isChecked())
-        self.pin_changed(self.pin.isChecked())
-        self.board.update()
+    def support_changed(self):
+        self.finish_gesture()
+        b = self.board
+        self.record(b.points)
+        b.pin_feet = tuple(s for s, check in self.foot_checks.items() if check.isChecked())
+        b.pin_hands = tuple(s for s, check in self.hand_checks.items() if check.isChecked())
+        b.set_contact()
+        self.support_summary()
+        b.update()
 
     def toggle_table(self, show):
         self.board.show_table = show
         self.board.update()
 
     def sync_supports(self):
-        self.pin.blockSignals(True)
-        self.pin.setChecked(self.board.pin_feet)
-        self.pin.blockSignals(False)
-        for side, check in self.hand_checks.items():
-            check.blockSignals(True)
-            check.setChecked(side in self.board.pin_hands)
-            check.blockSignals(False)
+        for controls, sides in ((self.foot_checks, self.board.pin_feet),
+                                (self.hand_checks, self.board.pin_hands)):
+            for side, check in controls.items():
+                check.blockSignals(True)
+                check.setChecked(side in sides)
+                check.blockSignals(False)
         self.table_visible.setVisible(self.board.table is not None)
         self.table_visible.blockSignals(True)
         self.table_visible.setChecked(self.board.table is not None and self.board.show_table)
         self.table_visible.blockSignals(False)
-        self.pin_changed(self.pin.isChecked())
+        self.support_summary()
 
     def place_hands(self):
         sides = self.board.pin_hands or ("l_", "r_")
@@ -1131,28 +1167,33 @@ class PoseEditor(QDialog):
     def mirror_pose(self):
         if not self.replace(reflected(self.board.points)):
             return
-        self.board.pin_hands = tuple(s for s, other in (("l_", "r_"), ("r_", "l_"))
-                                     if other in self.board.pin_hands)
+        def mirror(sides):
+            return tuple(s for s, other in (("l_", "r_"), ("r_", "l_")) if other in sides)
+        self.board.pin_hands = mirror(self.board.pin_hands)
+        self.board.pin_feet = mirror(self.board.pin_feet)
         if self.board.table is not None:
             x, y, z, angle = self.board.table
             self.board.table = [rig.WIDTH - x, y, z, -angle]
         self.sync_supports()
 
-    def pin_changed(self, pinned):
-        self.board.pin_feet = pinned
-        labels = ["Pés"] if pinned else []
+    def support_summary(self):
+        feet = self.board.pin_feet
+        labels = []
+        if feet:
+            labels.append("Pés" if len(feet) == 2 else ("Pé esq." if "l_" in feet else "Pé dir."))
         if self.board.pin_hands:
             labels.append("Mãos" if len(self.board.pin_hands) == 2 else
                           ("Mão esq." if "l_" in self.board.pin_hands else "Mão dir."))
         self.supports.summary((" · ".join(labels) or "Livres") if self.board.linked else "Desligados")
-        self.adjust.summary("Realista" if self.board.realistic else
-                            "Articulado" if self.board.linked else "Livre")
         self.update_tip()
-        if self.board.realistic and pinned:
-            self.ground_btn.setToolTip("Assenta as solas e ajusta a direção dos pés e dos joelhos.")
+        if self.board.linked and len(feet) == 1:
+            name = "esquerdo" if "l_" in feet else "direito"
+            self.ground_btn.setText("Apoiar pé " + name)
+            self.ground_btn.setToolTip("Leva só o pé " + name + " ao chão. A outra perna fica livre.")
         else:
+            self.ground_btn.setText("Pés no chão")
             self.ground_btn.setToolTip("Apoia as duas solas no chão, ajustando os joelhos."
-                                       if pinned and self.board.linked else
+                                       if feet and self.board.linked else
                                        "Move o corpo inteiro até o pé mais baixo tocar o chão.")
 
     def update_tip(self):
@@ -1168,8 +1209,12 @@ class PoseEditor(QDialog):
                          "hand": "mão", "thigh": "coxa", "shin": "canela", "foot": "pé"}
                 parts = [names[name if name in names else name[2:]] for name in (a, b)]
                 text = "Contato entre %s e %s. Gire a câmera ou ajuste a profundidade." % tuple(parts)
-        elif self.measure_section.isChecked():
-            text = "Use o controle ou digite a porcentagem. O ajuste vale para os dois lados."
+        elif self.pages.currentIndex() == 1:
+            text = ("Arraste ou digite a porcentagem. As medidas valem para os dois lados."
+                    if self.measure_section.isChecked() else
+                    "Ajuste o corpo selecionado. Salve em Meus manequins para usar em outras cenas.")
+        elif self.pages.currentIndex() == 2:
+            text = "A posição vale para o manequim selecionado. A câmera vale para a cena inteira."
         elif key in self.board.pins:
             if key.endswith("elbow"):
                 text = "Cotovelo fixo. Arraste o pulso para mover o antebraço ou a ponta para girar a mão."
@@ -1178,11 +1223,14 @@ class PoseEditor(QDialog):
             else:
                 text = "O quadrado roxo marca um ponto fixo. Desmarque Fixar ponto para movê-lo."
         elif not self.board.linked:
-            text = "O modo Livre deixa esticar o corpo. Volte a Articulado em Ajustes do corpo."
+            text = "No modo Livre você pode esticar o corpo. Para voltar, escolha Articulado em Movimento."
         elif not self.board.handles:
             text = "Use as setas para mover este ponto. Reative os pontos em Câmera e exibição."
         elif key in ("chest", "pelvis") and self.board.pin_hands:
             text = "Arraste o ponto para baixo. Os cotovelos dobram e as mãos ficam no lugar."
+        elif len(self.board.pin_feet) == 1 and key.endswith(("pelvis", "_ankle", "_hip", "_foot", "_knee")):
+            fixed, free = ("esquerdo", "direito") if "l_" in self.board.pin_feet else ("direito", "esquerdo")
+            text = "Pé %s fixo ao mover a bacia. Para chutar, arraste o tornozelo %s." % (fixed, free)
         elif key == "pelvis":
             text = ("Puxe o ponto laranja para baixo para agachar. Toque em outro ponto para movê-lo."
                     if self.board.pin_feet else "Arraste o ponto laranja para mover o corpo inteiro.")
@@ -1197,9 +1245,9 @@ class PoseEditor(QDialog):
                         if key.endswith("elbow") else
                         "Dobre a perna pelo tornozelo. O anel azul indica o limite do movimento.")
             else:
-                text = "Arraste para girar o membro. Para inverter a dobra, abra Ajustes do corpo."
+                text = "Arraste para girar o membro. Para inverter a dobra, abra Ajustes da pose."
         elif key.endswith(("hand", "foot")):
-            text = "Arraste a ponta para mudar a direção. Ajuste a profundidade em Ajustes do corpo."
+            text = "Arraste a ponta para mudar a direção. Ajuste a profundidade em Ajustes da pose."
         elif key.endswith("hip"):
             text = "Arraste para inclinar a bacia. O ponto central move a pélvis."
         elif key == "head":
@@ -1219,7 +1267,9 @@ class PoseEditor(QDialog):
         lifted = self.board.models[self.board.index]["y"] != 0
         offsets = tuple(self.board.floor_level - h for h in floor3d.soles(points, self.foot_size()))
         placed = points
-        if self.board.realistic:
+        # Em apoio único, aproximar o pé da bacia quando falta alcance
+        # preserva o gesto da perna livre também no modo Articulado.
+        if self.board.realistic or (self.board.linked and len(self.board.pin_feet) == 1):
             b = self.board
             b.set_contact()
             try:

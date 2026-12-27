@@ -1,20 +1,41 @@
-# Traço Guia 0.12.2
+# Traço Guia 0.13.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.12.2.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.13.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
-![A mesma pose de aceno em três corpos diferentes](dist/Poses-0.12.png)
+![Pose de chute com o pé esquerdo apoiado no editor 3D](dist/Chute-0.13.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.12.2.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.13.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
 
+## Começar pelo editor 3D
+
+Abra **Guias → Novo estudo → Editar pose 3D**. O seletor de manequim, a vista da câmera e os botões de histórico e confirmação continuam disponíveis nas três abas.
+
+| Aba | O que você pode fazer |
+| --- | --- |
+| **Pose** | Escolher o movimento, arrastar ou fixar uma articulação, apoiar pés e mãos, salvar e aplicar poses. Abra **Ajustes da pose** para profundidade, colisões, espelhamento e reparo. |
+| **Corpo** | Abrir **Meus manequins**, mudar o tipo de corpo e ajustar as proporções por região. |
+| **Cena** | Posicionar, duplicar ou remover uma figura. Em **Câmera e exibição**, ajuste a vista de todas as figuras e esconda os pontos ou o chão. |
+
+### Como montar um chute
+
+1. Na aba **Pose**, escolha **Realista** em **Movimento**. Em **Apoios → Fixar pés**, deixe só **Esq.** marcado. O anel verde identifica o tornozelo de apoio.
+2. O pé fica onde já está. Se estiver no ar, clique em **Apoiar pé esquerdo** para levá-lo ao piso.
+3. Em **Escolher vista**, use **Perfil**. Arraste o **tornozelo direito** para cima e para a frente. Se os pontos coincidirem, selecione o tornozelo na lista **Articulação**.
+4. Mova a pélvis. O joelho de apoio dobra e a outra perna acompanha o quadril. Para chutar com a outra perna, troque os lados ou use **Ajustes da pose → Espelhar pose**.
+
+Os nomes dos lados seguem a vista frontal e permanecem iguais quando a câmera gira. Cada manequim guarda seus apoios no KRA. Para impedir que o próprio tornozelo seja arrastado, selecione-o e marque **Fixar ponto**.
+
 ## Usar uma pose em outro personagem
 
-1. Selecione a figura em **Editar pose 3D** ou **Editar cena 3D**. Abra **Minhas poses**, dê um nome ao gesto e clique em **Salvar pose**. A biblioteca fica disponível mesmo se você cancelar a edição da cena.
+![A mesma pose de aceno em três corpos diferentes](dist/Poses-0.12.png)
+
+1. Selecione a figura em **Editar pose 3D** ou **Editar cena 3D**. Abra **Pose → Minhas poses**, dê um nome ao gesto e clique em **Salvar pose**. A biblioteca fica disponível mesmo se você cancelar a edição da cena.
 2. Selecione outro manequim, inclusive em outro desenho, e abra **Minhas poses**. Escolha a pose na lista. Use a prévia para comparar a frente, o perfil, as costas, a vista em três quartos e o ângulo da câmera da cena.
 3. Clique em **Aplicar pose**. A figura mantém o nome, a roupa, a altura, as medidas, a posição e a rotação na cena. Os outros personagens continuam onde estavam. Use **Desfazer** se quiser voltar. Confirme a edição e salve o desenho em KRA.
 
@@ -28,7 +49,7 @@ Cada pose fica em um JSON na pasta `tracoguia/poses` dos dados do Krita, separad
 
 ## Controlar os movimentos
 
-Em **Ajustes do corpo**, abra o seletor que começa em **Articulado**.
+Na aba **Pose**, escolha o modo em **Movimento**.
 
 - **Realista** limita a flexão e o sentido das dobras de braços e pernas. Também limita os movimentos dos ombros, dos quadris, do tronco, da cabeça, dos pulsos e dos tornozelos. A palma livre acompanha o antebraço quando você move o pulso. Ao levantar o tornozelo, o pé acompanha a canela.
 - **Articulado** mantém os comprimentos e dá mais liberdade para exagerar o gesto. Permite inverter dobras.
@@ -36,7 +57,7 @@ Em **Ajustes do corpo**, abra o seletor que começa em **Articulado**.
 
 ![Modo Realista com indicação do limite de flexão do joelho](dist/Realista-0.12.png)
 
-Um **anel azul** indica qual articulação chegou ao limite. Leia a dica abaixo do ponto selecionado. A opção **Evitar colisões** funciona de forma independente em Realista e Articulado.
+Um **anel azul** indica qual articulação chegou ao limite. Leia a dica acima de **Desfazer**. A opção **Evitar colisões** funciona de forma independente em Realista e Articulado.
 
 O modo Realista usa aproximações para desenho. Atua ao mover os controles e preserva poses anteriores. Se um joelho ou cotovelo já estiver invertido, selecione a articulação e experimente **Corrigir dobra**. O painel lembra o modo Realista ao aplicar e reabrir o editor na mesma sessão. É possível voltar a Articulado a qualquer momento.
 
@@ -44,15 +65,15 @@ O modo Realista usa aproximações para desenho. Atua ao mover os controles e pr
 
 Para recuar a perna, arraste o **tornozelo**. Use a **ponta do pé** para ajustar a direção dos dedos. No agachamento, o limite azul acompanha a dobra do joelho e o giro da bacia. Ao levantar e baixar o tornozelo, o pé acompanha a canela.
 
-Com **Fixar pés ao mover o quadril** marcado, a sola pode deslizar sobre o piso durante o arraste do pé. A proteção contra atravessar o chão continua ativa mesmo se a grade estiver oculta ou se você desligar **Evitar colisões**. Para baixar a figura livremente pela pélvis, desmarque a fixação.
+Com pelo menos um lado marcado em **Fixar pés**, a sola pode deslizar sobre o piso durante o arraste do pé. A proteção contra atravessar o chão continua ativa mesmo se a grade estiver oculta ou se você desligar **Evitar colisões**. Para baixar a figura livremente pela pélvis, desmarque a fixação.
 
-Em **Apoios**, deixe **Fixar pés ao mover o quadril** marcado e clique em **Pés no chão**. O editor alinha o calcanhar e a frente do pé com o piso. Se faltar alcance, pode aproximar o pé do quadril ou ajustar a altura da bacia. Com a fixação desligada, o botão baixa ou levanta o corpo até o primeiro apoio e permite manter a outra perna no ar.
+Em **Pose → Apoios**, marque os dois lados de **Fixar pés** e clique em **Pés no chão**. O editor alinha o calcanhar e a frente do pé com o piso. Se faltar alcance, pode aproximar o pé do quadril ou ajustar a altura da bacia. Com a fixação desligada, o botão baixa ou levanta o corpo até o primeiro apoio e permite manter a outra perna no ar.
 
 Se uma pose antiga estiver apoiada só nas pontas dos dedos ou com um pé virado para trás, experimente o botão novamente. Uma trava incompatível ou uma colisão sem solução mantém a pose como estava. **Desfazer** volta ao gesto anterior.
 
 ## Evitar colisões
 
-A opção **Ajustes do corpo → Evitar colisões** começa ligada em **Articulado** e **Realista**. Ao mover pontos com caneta, mouse, setas ou **Profundidade**, o editor testa o caminho em 3D. Também verifica a posição e o giro do corpo em relação às outras figuras. Um anel laranja e uma dica indicam onde o movimento parou.
+A opção **Pose → Ajustes da pose → Evitar colisões** começa ligada em **Articulado** e **Realista**. Ao mover pontos com caneta, mouse, setas ou **Profundidade**, o editor testa o caminho em 3D. Também verifica a posição e o giro do corpo em relação às outras figuras. Um anel laranja e uma dica indicam onde o movimento parou.
 
 Para cruzar os braços, traga um pulso para a frente em **Profundidade**, passe-o diante do peito e ajuste a ponta da mão. Passe o outro braço um pouco acima ou abaixo. Confira de perfil. O cotovelo livre pode girar para abrir espaço enquanto o pulso segue o movimento. Use **Fixar ponto** no cotovelo se preferir controlar esse giro.
 
@@ -62,7 +83,7 @@ A proteção usa volumes aproximados da cabeça, do tronco e dos membros. Roupas
 
 ## Reutilizar um personagem em outros desenhos
 
-1. Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim e abra **Meus manequins**.
+1. Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim e abra **Corpo → Meus manequins**.
 2. Digite um nome e clique em **Salvar cópia**. A biblioteca guarda o tipo de corpo, as medidas, a roupa e a pose. O salvamento é imediato e independe do botão **Aplicar** do editor. Para guardar outra versão, dê um novo nome.
 3. No próximo desenho, abra **Meus manequins**, selecione o nome e confira a prévia. O personagem começa em pé. Marque **Usar pose salva** para recuperar a pose original.
 4. **Adicionar à cena** cria uma cópia independente. **Substituir atual** troca o manequim selecionado e conserva sua posição e rotação. Você pode desfazer a mudança no editor. A cópia entra com o corpo inteiro visível, sem mesa nem travas de articulações da cena anterior.
@@ -81,7 +102,7 @@ Pode haver várias travas por manequim. Uma combinação incompatível limita o 
 
 ## Ajustar proporções
 
-Abra **Guias → Editar pose 3D** ou **Editar cena 3D**. Selecione um manequim e abra **Proporções**. Arraste o controle ou digite um percentual no campo à direita. O valor 100% corresponde ao tamanho original da parte. O ajuste vale para os dois lados do corpo selecionado.
+Abra **Guias → Editar pose 3D** ou **Editar cena 3D**. Selecione um manequim e abra **Corpo → Proporções**. Arraste o controle ou digite um percentual no campo à direita. O valor 100% corresponde ao tamanho original da parte. O ajuste vale para os dois lados do corpo selecionado.
 
 | Grupo | Medidas |
 | --- | --- |
@@ -89,7 +110,7 @@ Abra **Guias → Editar pose 3D** ou **Editar cena 3D**. Selecione um manequim e
 | **Braços e mãos** | Comprimentos do braço e antebraço, largura dos braços e tamanho das mãos |
 | **Pernas e pés** | Comprimentos da coxa e canela, largura das pernas e tamanho dos pés |
 
-Marque **Vincular comprimentos** para aplicar a mesma porcentagem aos dois segmentos do braço ou da perna no próximo ajuste. Para experimentar, duplique uma figura em **Posição na cena**. Na cópia, aumente a cabeça para 140%, diminua os ombros para 85% e encurte o tronco para 90%. Gire a câmera para ver as proporções de perfil.
+Marque **Vincular comprimentos** para aplicar a mesma porcentagem aos dois segmentos do braço ou da perna no próximo ajuste. Para experimentar, duplique uma figura em **Cena → Posição na cena**. Na cópia, aumente a cabeça para 140%, diminua os ombros para 85% e encurte o tronco para 90%. Gire a câmera para ver as proporções de perfil.
 
 No modo articulado, os pulsos e tornozelos fixos limitam o alcance. Se um ajuste parar antes do valor escolhido, mude a pose ou solte o apoio correspondente. Ao redimensionar a própria mão ou o pé, a ponta pode se mover. As roupas acompanham as medidas, com possíveis sobreposições nas combinações extremas.
 
@@ -97,7 +118,7 @@ No modo articulado, os pulsos e tornozelos fixos limitam o alcance. Se um ajuste
 
 ## Ajustar o tipo de corpo
 
-Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim, abra **Tipo de corpo** e escolha a base neutra, masculina ou feminina. Cada corpo tem três controles independentes.
+Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim, abra **Corpo → Tipo de corpo** e escolha a base neutra, masculina ou feminina. Cada corpo tem três controles independentes.
 
 | Controle | Efeito |
 | --- | --- |
@@ -105,7 +126,7 @@ Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim, ab
 | **Gordura** | Altera o volume do abdômen, cintura, quadril e membros. Arraste para a esquerda para afinar. |
 | **Musculatura** | Modifica o volume dos ombros, do tronco, braços e pernas. Arraste para a direita para acentuar os músculos. |
 
-Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde à base escolhida. Experimente **Base masculina**, **Altura 105%**, **Gordura −45** e **Musculatura +96**. Duplique o manequim em **Posição na cena** e mude apenas um controle para comparar as silhuetas. A câmera ajusta o enquadramento ao conjunto. Use o chão ou uma segunda figura como referência de altura.
+Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde à base escolhida. Experimente **Base masculina**, **Altura 105%**, **Gordura −45** e **Musculatura +96**. Duplique o manequim em **Cena → Posição na cena** e mude apenas um controle para comparar as silhuetas. A câmera ajusta o enquadramento ao conjunto. Use o chão ou uma segunda figura como referência de altura.
 
 **Restaurar corpo** volta à base neutra com altura de 100% e preserva a pose, os apoios, a roupa e a posição. O KRA guarda os ajustes de cada figura. Estudos antigos abrem com o corpo neutro original.
 
@@ -113,7 +134,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 
 1. Clique em **Novo estudo** ou em **Usar tela**. Para várias figuras lado a lado, experimente uma tela horizontal. Entre em **Guias → Editar pose 3D** e clique em **+ Adicionar**.
 2. Toque em um corpo ou escolha o nome na lista. Só o selecionado mostra os pontos de articulação. Com os pontos visíveis, arraste o tronco entre eles para mover a figura pelo chão. Arraste um ponto para mudar a pose.
-3. Abra **Posição na cena** para controlar **Lado**, **Distância**, **Elevação** e **Girar corpo**. Ali também é possível duplicar e remover a figura selecionada. **Ctrl+Z** desfaz o último ajuste.
+3. Abra **Cena → Posição na cena** para controlar **Lado**, **Distância**, **Elevação** e **Girar corpo**. Ali também é possível duplicar e remover a figura selecionada. **Ctrl+Z** desfaz o último ajuste.
 4. Arraste o fundo para girar a câmera de todos. Experimente a vista **De cima** para separar as figuras e depois **De baixo** para ver a composição do chão. O enquadramento se ajusta ao conjunto.
 5. Confirme em **Aplicar cena**. Escolha a roupa e os traços-guia do manequim selecionado no painel. Para editar outro, use **Editar cena 3D**, selecione a figura e aplique. A grade do chão e a opacidade da guia valem para o conjunto.
 6. Desenhe em **Meu traço**. Salve em **KRA** para manter as figuras editáveis. A câmera muda a guia e preserva sua pintura. Escolha o ângulo antes de finalizar o desenho.
@@ -124,7 +145,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 
 - **F11** alterna a tela cheia. **Esc** volta à janela. **Cancelar** descarta os ajustes do editor.
 - **Apoios** reúne pés, mãos e mesa. Para agachar, use a pose **Em pé** com os pés fixos e puxe a pélvis para baixo. Para dobrar os cotovelos, clique em **Apoiar na mesa** e puxe o tórax para baixo. O movimento para no limite do alcance. Cada figura tem seus próprios apoios.
-- **Traços-guia** permite começar com **Estrutura simples**, revelar poucos volumes por vez ou usar **Só roupa**. Antes de exportar, oculte a guia e o grupo de cópias 2D, se houver.
+- O seletor em **Guias** alterna entre **Corpo inteiro**, **Estrutura simples**, **Só roupa** e **Partes escolhidas**. Em **Traços-guia**, marque os braços e pernas por lado. Antes de exportar, oculte a guia e o grupo de cópias 2D, se houver.
 - **Referências** permite consultar imagens locais e colher cores. Em **Pincel**, compare **Básica** e **Estabilizador** com a caneta. A suavização muda o pincel livre do Krita e pode valer para outras telas.
 
 ## Como funciona
@@ -133,7 +154,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 - A perspectiva é calculada com volumes tridimensionais. A camada recebe as linhas da vista escolhida. A pose, a câmera e a escolha de fixar os pés ficam no KRA. Se você mudar de ângulo depois de desenhar, os seus traços permanecem no mesmo lugar.
 - O editor oferece cinco poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
 - **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. Com os pés soltos, o piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
-- **Fixar pés ao mover o quadril** começa ligado em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. Os joelhos se ajustam juntos dentro do alcance das pernas. Tornozelos e pontas dos pés conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
+- Os dois lados de **Fixar pés** começam marcados em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. O joelho de cada lado marcado se ajusta dentro do alcance da perna. Os tornozelos e pontas dos pés marcados conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
 - Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites.
 - Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.
 - Em **Livre (deformar)**, cada controle se move sozinho e pode esticar ou separar os segmentos. Voltar a Articulado conserva as medidas atuais. **Reparar pose** reconecta os membros usando as proporções escolhidas e tenta preservar suas direções. O editor volta ao modo Articulado. É possível desfazer a reconstrução antes de aplicar a pose.
@@ -149,4 +170,4 @@ Com Python 3.12, execute `python -B -m unittest discover -s tests` e `python bui
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--poses` para o aceno em três corpos, `--cruzados` para os braços cruzados, `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--chute` para criar `dist/Chute.kra` com o pé esquerdo apoiado, `--poses` para o aceno em três corpos, `--cruzados` para os braços cruzados, `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

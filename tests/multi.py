@@ -93,8 +93,8 @@ def _test_sizes(shot, log):
         spans.append(ys[-1] - ys[0])
     assert spans[2] < spans[0] < spans[1], spans
     dialog.switch_model(1)
-    if not dialog.physique.isChecked():
-        dialog.physique.click()
+    dialog.pages.setCurrentIndex(1)
+    assert dialog.physique.isChecked()
     shot(dialog, "tamanhos")
     dialog.reject()
     log("PASS tamanhos individuais, histórico do slider, cópia, projeção, solas e altura na guia")
@@ -119,9 +119,9 @@ def test(app, shot, log, data):
     board = multi.board
     assert multi.positions["scale"][0].value() == 100
     shot(multi, "quatro-3d")
-    multi.arrange.click()
+    multi.pages.setCurrentIndex(2)
     shot(multi, "quatro-posicao")
-    multi.arrange.click()
+    multi.pages.setCurrentIndex(0)
     for i in range(4):
         multi.switch_model(i)
         assert board.index == i and board.points == models[i]["points"]

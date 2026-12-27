@@ -18,7 +18,8 @@ def test(app, shot, log):
     editor.resize(855, 825)
     b = editor.board
     old = deepcopy(b.config())
-    editor.measure_section.click()
+    editor.pages.setCurrentIndex(1)
+    editor.measure_section.setChecked(True)
     assert len(editor.measures) == 15 and editor.measure_section.isChecked()
     bars = {name: pair[0] for name, pair in editor.measures.items()}
     assert all(bar.value() == 100 for bar in bars.values())
@@ -119,7 +120,8 @@ def test(app, shot, log):
     assert b.members()[:2] == [first, second]
     editor.switch_model(1)
     editor.set_camera(0, 8)
-    editor.measure_section.click()
+    editor.pages.setCurrentIndex(1)
+    editor.measure_section.setChecked(True)
     shot(editor, "proporcoes")
     editor.measure_group.setCurrentIndex(1)
     shot(editor, "proporcoes-bracos")
@@ -177,6 +179,7 @@ def test(app, shot, log):
     assert saved["scene"]["models"][1]["proportions"] == second["proportions"]
     again = PoseEditor(saved)
     again.resize(1180, 850)
+    again.pages.setCurrentIndex(1)
     again.measure_section.click()
     assert again.measures["head"][0].value() == 158
     shot(again, "proporcoes-roupa")

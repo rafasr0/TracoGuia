@@ -9,7 +9,7 @@ _EPS = 1.e-6
 _UPRIGHT = "Não foi possível apoiar os pés nesta posição. Aproxime os tornozelos do quadril."
 _PINNED = "%s é um ponto fixo. Solte a trava em Apoios para tentar novamente."
 _OBSTACLE = "O apoio causaria uma colisão. Afaste as figuras ou ajuste as pernas."
-_DAMAGED = "O pé não tem comprimento suficiente. Use Reparar pose em Ajustes do corpo."
+_DAMAGED = "O pé não tem comprimento suficiente. Use Reparar pose em Ajustes da pose."
 
 
 class _Foot:
@@ -100,9 +100,9 @@ class _Foot:
             yield trial
 
 
-def _candidates(p, feet, both, hands):
+def _candidates(p, feet, supports, hands):
     center = p["pelvis"]
-    if not both:
+    if not supports:
         # Pés soltos deslocam a pose inteira até o primeiro apoio. Um pé
         # intencionalmente no ar conserva o seu gesto.
         dy = min(f.shift for f in feet)
@@ -127,7 +127,9 @@ def _candidates(p, feet, both, hands):
         return
 
     hands_fit = rig3d._hand_support(p, hands)
-    dy = min(f.shift for f in feet)
+    # Em um chute, preserve a altura do tronco e da perna no ar sempre
+    # que o joelho de apoio alcançar a grade.
+    dy = min(f.shift for f in feet) if len(supports) == 2 else 0.
     # Um chute alto não deve obrigar o outro joelho a fechar por completo.
     # Primeiro mantenha o passo. Reduza-o só quando faltar alcance.
     for amount in (0., .08, .18, .32, .50, .70, .88, 1.):
@@ -135,14 +137,14 @@ def _candidates(p, feet, both, hands):
         for f in feet:
             landings.update(f.landing(p, amount))
         change = rig3d._support(p, "pelvis", v.offset(center, v.Y, dy),
-                                hands=hands_fit, landings=landings)
+                                hands=hands_fit, landings=landings, feet=supports)
         if not change or change["pelvis"][1] - center[1] > max(0., dy) + 30:
             continue
         q = dict(p, **change)
         yield q
         # O antigo plano de dobra de uma perna levantada pode agora apontar
         # para trás. O joelho pode girar sem mover o tornozelo ou a bacia.
-        for i in (0, 1, 2):
+        for i in ((0, 1, 2) if len(feet) == 2 else (0,)):
             adjusted = q.copy()
             for j, foot in enumerate(feet):
                 if i == j or i == 2:
@@ -186,11 +188,13 @@ def settle(models, index, protect=True):
     floor = model["floor_level"]
     _, _, front = v._across(p, "hip", v.sub(p["pelvis"], p["waist"]))
     front = v.unit((front[0], 0., front[2]), v.Z)
-    both = model.get("pin_feet", True)
-    feet = [_Foot(p, chain, size, floor, front, both) for chain in rig3d._LEG_CHAINS]
+    supports = rig3d.read_feet(model)
+    feet = [_Foot(p, chain, size, floor, front, len(supports) == 2)
+            for chain in rig3d._LEG_CHAINS if not supports or chain[0][:2] in supports]
+    required = {k for k in rig3d._LEGS if k[:2] in supports}
     pins = model.get("pins", ())
     hands = model.get("pin_hands", ())
-    limits = partial(anatomy.excess, floor=floor, size=size)
+    limits = partial(anatomy.excess, floor=floor, size=size, support=bool(supports))
     old = limits(p)
     if (all(f.stable for f in feet)
             and not any(k.joint in rig3d._LEGS for k in old)):
@@ -200,9 +204,11 @@ def settle(models, index, protect=True):
     guard = collision.Guard(models, index, enabled=protect)
     contacts = guard.contacts(p)
     error = _UPRIGHT
-    for q in _candidates(p, feet, both, hands):
+    for q in _candidates(p, feet, supports, hands):
         if not rig3d.valid(q):
             continue
+        if len(supports) == 1:
+            q = anatomy.slide_free_leg(q, supports[0], floor, size, pins)
         conflict = next((k for k in pins if dist(q[k], p[k]) >= _EPS), None)
         if conflict:
             error = _PINNED % rig3d.LABELS[conflict]
@@ -213,13 +219,15 @@ def settle(models, index, protect=True):
         if issues or collision._worse(contacts, guard.contacts(q)):
             # Um desenho antigo pode ter sido salvo com a sola no piso e o
             # tornozelo já torcido. Tente corrigir também o excesso anterior.
-            q = _orient(q, feet, {} if both else old, guard, contacts, pins, limits)
+            q = _orient(q, feet, {} if supports else old, guard, contacts, pins, limits)
             issues = limits(q)
-        if any(amount > old.get(key, 0.) + _EPS or (both and key.joint in rig3d._LEGS)
+        if any(amount > old.get(key, 0.) + _EPS or key.joint in required
                for key, amount in issues.items()):
             continue
         heights = [max(v.foot_pads(q[ankle], q[toe], size)) for _, _, ankle, toe in rig3d._LEG_CHAINS]
-        if abs(max(heights) - floor) > _EPS or (both and abs(min(heights) - floor) > _EPS):
+        if abs(max(heights) - floor) > _EPS or any(
+                abs(h - floor) > _EPS for h, chain in zip(heights, rig3d._LEG_CHAINS)
+                if chain[0][:2] in supports):
             continue
         if collision._worse(contacts, guard.contacts(q)) or not _clear_path(models, index, q, protect):
             error = _OBSTACLE

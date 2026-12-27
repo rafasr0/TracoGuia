@@ -7,7 +7,7 @@ from . import body3d as v, rig3d
 _EDGES = (("pelvis", "waist"), ("waist", "chest"), ("neck", "head")) + tuple(
     (a, b) for chain in rig3d._CHAINS for a, b in zip(chain, chain[1:]))
 _KEYS = frozenset(end for _, end in _EDGES)
-_INVALID = "A pose tem segmentos sem direção. Use Reparar pose em Ajustes do corpo."
+_INVALID = "A pose tem segmentos sem direção. Use Reparar pose em Ajustes da pose."
 _EPS = 1e-7
 
 

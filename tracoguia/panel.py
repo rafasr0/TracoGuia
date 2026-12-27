@@ -6,12 +6,12 @@ from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QImage
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-    QSlider, QTabWidget, QVBoxLayout, QWidget,
+    QSlider, QVBoxLayout, QWidget,
 )
 
 from . import clothes, guides, layers, rig, rig3d, scene3d
 from .editor import PoseEditor
-from .sections import Section, primary
+from .sections import Section, primary, tabs
 from .references import ReferenceTab
 
 COLORS = [("Vinho", "#522939"), ("Marinho", "#30415e"), ("Vermelho", "#b34c39"),
@@ -80,7 +80,7 @@ class StudyDock(DockWidget):
         self.points = rig3d.preset()
         self.yaw, self.pitch = 0, 0
         self.floor_level, self.show_floor = None, True
-        self.pin_feet = True
+        self.pin_feet = rig._SIDES
         self.pin_hands, self.table, self.show_table = (), None, True
         self.frame = self.scene = None
         self.legacy = False
@@ -94,7 +94,7 @@ class StudyDock(DockWidget):
         self.sync = QTimer(self)
         self.sync.setSingleShot(True)
         self.sync.timeout.connect(self._sync)
-        self.tabs = QTabWidget()
+        self.tabs = tabs("Traço Guia")
         self.tabs.setMinimumWidth(227)
         self.setWidget(self.tabs)
         box = self._page("Guias")
@@ -104,6 +104,10 @@ class StudyDock(DockWidget):
         self.edit_button = button("Editar pose 3D…", self.edit_pose, "Arraste os pontos no editor. Aplique quando estiver satisfeito.")
         self.edit_button.setMinimumHeight(34)
         box.addWidget(self.edit_button)
+        self.hint = self._message(box)
+        self.hint.setTextFormat(Qt.PlainText)
+        self.hint.setStyleSheet("QLabel { padding: 4px 7px; border-left: 3px solid #349589;"
+                               " background: rgba(48,150,133,18); }")
         self.lesson = QWidget()
         lesson = QVBoxLayout(self.lesson)
         lesson.setContentsMargins(0, 4, 0, 5)
@@ -128,7 +132,7 @@ class StudyDock(DockWidget):
         self.alpha = slider("Opacidade da guia", 10, 100, 65)
         self.alpha_label = QLabel("65%")
         self.alpha_label.setMinimumWidth(36)
-        row(opacity, "Guia", self.alpha, self.alpha_label)
+        row(opacity, "Opacidade", self.alpha, self.alpha_label)
         box.addWidget(self.opacity_row)
         box.addWidget(self.hide_button)
         self.full = QWidget()
@@ -136,32 +140,46 @@ class StudyDock(DockWidget):
         body.setContentsMargins(0, 3, 0, 0)
         body.setSpacing(5)
         group = []
-        self.expand = Section(body, "Traços-guia", group)
-        parts = self.expand.box
-        self.save_button = button("Guardar pose em camada", self._save_pose,
-                                  "Cria uma cópia 2D independente para mover com a ferramenta Transformar.")
-        parts.addWidget(self.save_button)
         self.quick = QComboBox()
         self.quick.setAccessibleName("Traços-guia visíveis")
         self.quick.addItems(["Corpo inteiro", "Estrutura simples", "Só roupa", "Partes escolhidas"])
         self.quick.activated[int].connect(self._quick)
         self.quick.setMinimumHeight(27)
         self.quick.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        parts.addWidget(self.quick)
+        body.addWidget(self.quick)
+        self.expand = Section(body, "Traços-guia", group)
+        parts = self.expand.box
         self.checks = {}
         self.parts_widget = QWidget()
         checks = QVBoxLayout(self.parts_widget)
-        checks.setContentsMargins(5, 0, 0, 1)
-        checks.setSpacing(2)
+        checks.setContentsMargins(2, 0, 0, 1)
+        checks.setSpacing(3)
         for key, title in guides.PARTS.items():
             cb = QCheckBox(title)
-            cb.setMinimumHeight(21)
+            cb.setAccessibleName(title)
+            cb.setMinimumHeight(23)
             cb.setChecked(key in guides.BODY)
             cb.toggled.connect(self._change)
             self.checks[key] = cb
-            checks.addWidget(cb)
+        for key in ("skeleton", "head", "torso"):
+            checks.addWidget(self.checks[key])
+        for limb, title in (("arm", "Braços"), ("leg", "Pernas")):
+            pair = QHBoxLayout()
+            pair.setSpacing(6)
+            pair.addWidget(QLabel(title), 1)
+            for side, name in (("l_", "Esq."), ("r_", "Dir.")):
+                cb = self.checks[side + limb]
+                cb.setText(name)
+                cb.setToolTip(cb.accessibleName())
+                pair.addWidget(cb)
+            checks.addLayout(pair)
+        checks.addWidget(self.checks["floor"])
+        checks.addWidget(self.checks["table"])
         self.checks["table"].hide()
         parts.addWidget(self.parts_widget)
+        self.save_button = button("Guardar pose em camada", self._save_pose,
+                                  "Cria uma cópia 2D independente para mover com a ferramenta Transformar.")
+        parts.addWidget(self.save_button)
         self.outfit = Section(body, "Roupa", group)
         self.top = QComboBox()
         self.bottom = QComboBox()
@@ -192,8 +210,6 @@ class StudyDock(DockWidget):
         self.angle.valueChanged.connect(self._change)
         self.old.hide()
         box.addWidget(self.old)
-        self.hint = self._message(box)
-        self.hint.setTextFormat(Qt.PlainText)
         box.addStretch()
         box = self._page("Pincel")
         box.addWidget(QLabel("Cor do traço"))
@@ -327,8 +343,7 @@ class StudyDock(DockWidget):
                     c["table"] = self.table
                     if not self.show_table:
                         c["show_table"] = False
-                if not self.pin_feet:
-                    c["pin_feet"] = False
+                rig3d.write_feet(c, self.pin_feet)
                 if not self.show_floor:
                     c["show_floor"] = False
                 if self.scene is not None:
@@ -345,7 +360,7 @@ class StudyDock(DockWidget):
             self.quick.setCurrentIndex(0 if parts == guides.BODY else 1 if parts == ["skeleton"]
                                        else 2 if not parts else 3)
             self.bottom.setVisible(config["top"] not in guides.ONE_PIECE)
-            self.expand.summary(("Corpo", "Estrutura", "Só roupa", "Seleção")[self.quick.currentIndex()])
+            self.expand.summary("1 parte" if len(parts) == 1 else "%d partes" % len(parts))
             clothes = []
             if config["top"]:
                 clothes.append(self.top.currentText())
@@ -370,7 +385,7 @@ class StudyDock(DockWidget):
             self.points = c["points"]
             self.yaw, self.pitch = c.get("yaw"), c.get("pitch")
             self.floor_level, self.show_floor = c.get("floor_level"), c.get("show_floor", True)
-            self.pin_feet = c.get("pin_feet", True)
+            self.pin_feet = rig3d.read_feet(c)
             self.pin_hands = tuple(c.get("pin_hands", ()))
             self.table, self.show_table = c.get("table"), c.get("show_table", True)
             self.checks["table"].setVisible(self.table is not None)

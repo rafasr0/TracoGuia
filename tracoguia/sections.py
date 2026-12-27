@@ -1,6 +1,40 @@
 """Seções compactas para o painel e o editor. Seguem a paleta do Krita."""
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PyQt5.QtGui import QFontMetrics
+from PyQt5.QtWidgets import (
+    QHBoxLayout, QLabel, QPushButton, QSizePolicy, QTabBar, QTabWidget, QVBoxLayout, QWidget,
+)
+
+
+class _TabBar(QTabBar):
+    def tabSizeHint(self, index):
+        # Reserve a largura em negrito antes da seleção. No painel estreito
+        # o Qt calcula a aba "Referências" só com o peso normal da fonte.
+        size = super().tabSizeHint(index)
+        selected = self.font()
+        selected.setBold(True)
+        size.setWidth(max(size.width(), QFontMetrics(selected).horizontalAdvance(self.tabText(index)) + 16))
+        return size
+
+
+def tabs(name):
+    """Navegação com o mesmo destaque no painel do Krita e no editor."""
+    widget = QTabWidget()
+    widget.setAccessibleName(name)
+    bar = _TabBar()
+    widget.setTabBar(bar)
+    widget.setDocumentMode(True)
+    bar.setExpanding(True)
+    bar.setElideMode(Qt.ElideNone)
+    bar.setStyleSheet("""
+        QTabBar::tab { padding: 6px 5px; min-height: 19px;
+                       border-bottom: 2px solid rgba(120,130,134,45); }
+        QTabBar::tab:hover { background: rgba(120,130,134,30); }
+        QTabBar::tab:selected { background: rgba(48,150,133,30);
+                                border-bottom: 2px solid #299887; font-weight: bold; }
+        QTabBar::tab:focus { border-bottom-color: palette(highlight); }
+    """)
+    return widget
 
 
 class Section(QPushButton):

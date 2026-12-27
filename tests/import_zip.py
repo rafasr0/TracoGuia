@@ -13,7 +13,7 @@ builtins.i18n = str
 spec.loader.exec_module(module)
 (base / "local").mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=base / "local") as tmp:
-    plugin = module.PluginImporter(base / "dist/TracoGuia-0.12.2.zip", tmp, lambda _: False)
+    plugin = module.PluginImporter(base / "dist/TracoGuia-0.13.0.zip", tmp, lambda _: False)
     assert [info["name"] for info in plugin.import_all()] == ["tracoguia"]
     extracted = Path(tmp) / "pykrita"
     expected = {p.relative_to(base) for p in (base / "tracoguia").glob("*.py")}

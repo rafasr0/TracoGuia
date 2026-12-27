@@ -281,9 +281,35 @@ def _hand_support(p, sides):
     return fit
 
 
-def _support(p, key, target, offsets=(0., 0.), hands=None, landings=None):
-    """Apoio duplo. Os dois quadris compartilham um único deslocamento vertical."""
-    legs = [(chain, _hinge(p, chain), offset) for chain, offset in zip(_LEG_CHAINS, offsets)]
+def foot_sides(value):
+    """Aceite também o controle conjunto das versões até a 0.12.2."""
+    if isinstance(value, bool):
+        return rig._SIDES if value else ()
+    return tuple(value)
+
+
+def read_feet(model):
+    if "support_foot" in model:
+        return (model["support_foot"],)
+    return foot_sides(model.get("pin_feet", True))
+
+
+def write_feet(model, sides):
+    # Mantenha os arquivos de apoio duplo e sem apoio no formato original.
+    model.pop("support_foot", None)
+    model.pop("pin_feet", None)
+    feet = foot_sides(sides)
+    if len(feet) == 1:
+        model["support_foot"] = feet[0]
+    elif not feet:
+        model["pin_feet"] = False
+
+
+def _support(p, key, target, offsets=(0., 0.), hands=None, landings=None, feet=rig._SIDES):
+    """Só as pernas de apoio limitam a altura da bacia. A perna livre segue o quadril."""
+    legs = [(chain, _hinge(p, chain), offset) for chain, offset in zip(_LEG_CHAINS, offsets)
+            if chain[0][:2] in feet]
+    free = [k for chain in _LEG_CHAINS if chain[0][:2] not in feet for k in chain]
     center = p["pelvis"]
     delta = _sub(target, center) if key == "pelvis" else (0, 0, 0)
     if key in _HIPS:
@@ -328,6 +354,11 @@ def _support(p, key, target, offsets=(0., 0.), hands=None, landings=None):
         dy = max(low, min(high, dy))
         for k in rig._SPINE + _ARMS:
             changes[k] = _add(p[k], (dx, dy, dz))
+        for k in free:
+            before = p[k]
+            if key in _HIPS:
+                before = _add(center, _spin(_sub(before, center), axis, angle * t))
+            changes[k] = _add(before, (dx, dy, dz))
         for (hip, knee, ankle, _), hinge, offset in legs:
             changes[hip] = _add(changes[hip], (0, dy, 0))
             v = _sub(changes[ankle], changes[hip])
@@ -366,7 +397,7 @@ def move(points, key, x, y, z, locked=True, pin_feet=False, pin_hands=()):
     if not locked:
         changes = _translate(p, (key,), delta)
     elif pin_feet and (key == "pelvis" or key in _HIPS):
-        changes = _support(p, key, target, hands=hands)
+        changes = _support(p, key, target, hands=hands, feet=foot_sides(pin_feet))
     elif key == "pelvis" and hands:
         def shift(t):
             d = _mul(delta, t)

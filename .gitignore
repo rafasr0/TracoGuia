@@ -22,3 +22,5 @@ dist/*
 !dist/Realista-0.12.png
 !dist/TracoGuia-0.12.1.zip
 !dist/TracoGuia-0.12.2.zip
+!dist/TracoGuia-0.13.0.zip
+!dist/Chute-0.13.png

@@ -37,6 +37,7 @@ PAIRS = (("upper_arm", "forearm"), ("thigh", "shin"))
 
 def build(editor, side, group, menu, action):
     section = editor.measure_section = Section(side, "Proporções", group)
+    section.box.setSpacing(5)
     choices = editor.measure_group = menu("Região do corpo")
     section.box.addWidget(choices)
     editor.measures, editor.measure_links = {}, {}
@@ -47,7 +48,7 @@ def build(editor, side, group, menu, action):
         pages.append(page)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+        layout.setSpacing(2)
         for key, name, tip in controls:
             row = QHBoxLayout()
             row.setSpacing(4)

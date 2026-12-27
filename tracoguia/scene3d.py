@@ -13,7 +13,7 @@ TRAITS = {"scale": (25, 200, 100), "base": (0, 2, 0),
           "fat": (-100, 100, 0), "muscle": (-100, 100, 0)}
 MEASURES = {**proportions.LIMITS, "chest": (65, 145), "waist": (60, 150),
             "arm_width": (65, 145), "leg_width": (65, 145)}
-FIELDS = ("points", "parts", "top", "bottom", "pin_feet", "pin_hands",
+FIELDS = ("points", "parts", "top", "bottom", "pin_feet", "support_foot", "pin_hands",
           "floor_level", "table", "show_table")
 
 

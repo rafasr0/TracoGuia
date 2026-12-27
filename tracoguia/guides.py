@@ -24,6 +24,8 @@ def _framing(frame):
 
 
 def _supports(c):
+    if "support_foot" in c and ("pin_feet" in c or c["support_foot"] not in rig._SIDES):
+        return False
     sides = c.get("pin_hands", [])
     if not isinstance(sides, list) or sides not in ([], ["l_"], ["r_"], ["l_", "r_"], ["r_", "l_"]):
         return False

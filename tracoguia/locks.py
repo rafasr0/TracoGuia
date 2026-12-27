@@ -117,6 +117,10 @@ def _fit_ends(p, q, pins):
 def move(points, key, x, y, z, *, locked=True, pin_feet=False, pin_hands=(), pins=()):
     """Mantém as travas explícitas inclusive em modo livre. Conflitos não deformam a pose."""
     fixed = frozenset(pins).intersection(points)
+    if locked and pin_feet and key.endswith("_knee") and rig3d.foot_sides(pin_feet) == (key[:2],):
+        # Ao dirigir o joelho de apoio, gire a dobra em torno da reta
+        # quadril–tornozelo. O próprio tornozelo ainda pode ser reposicionado.
+        fixed = fixed.union(rig3d._MEMBERS[key][2:])
     if not fixed:
         return rig3d.move(points, key, x, y, z, locked, pin_feet, pin_hands)
     p = {name: tuple(v) for name, v in points.items()}

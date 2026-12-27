@@ -150,7 +150,7 @@ def test(shot, log):
     editor = PoseEditor(guides.default())
     editor.resize(910, 890)
     editor.mode.setCurrentText("Realista")
-    editor.supports.click()
+    editor.supports.setChecked(True)
     editor.ensurePolished()
     editor.grab()
     b = editor.board
@@ -192,7 +192,7 @@ def test(shot, log):
     editor = PoseEditor(guides.default())
     editor.resize(910, 890)
     editor.mode.setCurrentText("Realista")
-    editor.supports.click()
+    editor.supports.setChecked(True)
     editor.ensurePolished()
     editor.grab()
     b = editor.board

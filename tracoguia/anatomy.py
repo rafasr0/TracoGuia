@@ -69,6 +69,23 @@ def floor_target(p, key, target, floor, size):
     return target if adjusted == dest else adjusted
 
 
+def slide_free_leg(q, support, floor, size, pins, previous=None):
+    """Na descida da bacia a perna livre pode tocar o piso sem virar outra âncora."""
+    free = "r_" if support == "l_" else "l_"
+    _, knee, ankle, toe = rig3d._MEMBERS[free + "hip"]
+    if any(k in pins for k in (knee, ankle, toe)):
+        return q
+    if previous is not None:
+        # Durante o arraste evite saltos em poses que já atravessavam o piso.
+        floor = max(floor, *v.foot_pads(previous[ankle], previous[toe], size))
+    excess_y = max(v.foot_pads(q[ankle], q[toe], size)) - floor
+    if excess_y <= 1.e-7:
+        return q
+    # Preserve o deslocamento horizontal e a orientação do pé. A dobra
+    # da perna absorve somente a parte do movimento que entraria no chão.
+    return rig3d.move(q, ankle, *v.offset(q[ankle], v.Y, -excess_y))
+
+
 def excess(p, floor=None, size=1., support=False):
     """Retorne apenas excessos, separados por ponto e tipo de movimento.
 
