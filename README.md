@@ -1,16 +1,54 @@
-# Traço Guia 0.11.0
+# Traço Guia 0.12.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.11.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.12.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
-![Pulso movimentado em torno de um cotovelo fixo no editor 3D](dist/Cotovelo-0.11.png)
+![A mesma pose de aceno em três corpos diferentes](dist/Poses-0.12.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.11.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.12.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
+
+## Usar uma pose em outro personagem
+
+1. Selecione a figura em **Editar pose 3D** ou **Editar cena 3D**. Abra **Minhas poses**, dê um nome ao gesto e clique em **Salvar pose**. A biblioteca fica disponível mesmo se você cancelar a edição da cena.
+2. Selecione outro manequim, inclusive em outro desenho, e abra **Minhas poses**. Escolha a pose na lista. Use a prévia para comparar a frente, o perfil, as costas, a vista em três quartos e o ângulo da câmera da cena.
+3. Clique em **Aplicar pose**. A figura mantém o nome, a roupa, a altura, as medidas, a posição e a rotação na cena. Os outros personagens continuam onde estavam. Use **Desfazer** se quiser voltar. Confirme a edição e salve o desenho em KRA.
+
+O arquivo da pose guarda as direções dos segmentos, a orientação do tórax e da bacia e o contato das duas solas. O editor reconstrói o gesto com os comprimentos da figura selecionada e alinha a pose ao seu nível de apoio. Braços mais curtos podem alcançar um ponto diferente. Uma trava incompatível impede a aplicação. Trocar de pose solta o apoio das mãos e remove a mesa da figura.
+
+Se um braço entrar no tronco por causa das novas medidas, o painel pode sugerir **Ajustar braços**. Alterne essa opção para comparar o resultado com o gesto original. A prévia avisa se ainda houver sobreposição.
+
+![Prévia do ajuste de braços ao trocar de corpo](dist/Ajustar-bracos-0.12.png)
+
+Cada pose fica em um JSON na pasta `tracoguia/poses` dos dados do Krita, separada dos manequins. Passe o cursor sobre a mensagem abaixo do nome para conferir a pasta. Excluir uma pose da biblioteca mantém todos os desenhos já feitos com ela.
+
+## Controlar os movimentos
+
+Em **Ajustes do corpo**, abra o seletor que começa em **Articulado**.
+
+- **Realista** limita a flexão e o sentido das dobras de braços e pernas. Também limita os movimentos dos ombros, dos quadris, do tronco, da cabeça, dos pulsos e dos tornozelos. A palma livre acompanha o antebraço quando você move o pulso. Ao levantar o tornozelo, o pé acompanha a canela.
+- **Articulado** mantém os comprimentos e dá mais liberdade para exagerar o gesto. Permite inverter dobras.
+- **Livre (deformar)** permite alterar os comprimentos e posicionar cada ponto separadamente.
+
+![Modo Realista com indicação do limite de flexão do joelho](dist/Realista-0.12.png)
+
+Um **anel azul** indica qual articulação chegou ao limite. Leia a dica abaixo do ponto selecionado. A opção **Evitar colisões** funciona de forma independente em Realista e Articulado.
+
+O modo Realista usa aproximações para desenho. Atua ao mover os controles e preserva poses anteriores. Se um joelho ou cotovelo já estiver invertido, selecione a articulação e experimente **Corrigir dobra**. O painel lembra o modo Realista ao aplicar e reabrir o editor na mesma sessão. É possível voltar a Articulado a qualquer momento.
+
+## Evitar colisões
+
+A opção **Ajustes do corpo → Evitar colisões** começa ligada em **Articulado** e **Realista**. Ao mover pontos com caneta, mouse, setas ou **Profundidade**, o editor testa o caminho em 3D. Também verifica a posição e o giro do corpo em relação às outras figuras. Um anel laranja e uma dica indicam onde o movimento parou.
+
+Para cruzar os braços, traga um pulso para a frente em **Profundidade**, passe-o diante do peito e ajuste a ponta da mão. Passe o outro braço um pouco acima ou abaixo. Confira de perfil. O cotovelo livre pode girar para abrir espaço enquanto o pulso segue o movimento. Use **Fixar ponto** no cotovelo se preferir controlar esse giro.
+
+![Contato entre o braço e o tronco no editor](dist/Colisao-0.12.png)
+
+A proteção usa volumes aproximados da cabeça, do tronco e dos membros. Roupas, mesa e piso são referências visuais. Nas junções dos membros, em poses extremas ou ao trocar medidas e poses prontas, ainda pode haver interseções. O editor permite afastar partes que já se sobrepõem. Para uma sobreposição intencional, desmarque **Evitar colisões**. Em **Livre (deformar)** a proteção fica suspensa.
 
 ## Reutilizar um personagem em outros desenhos
 
@@ -86,7 +124,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 - O editor oferece cinco poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
 - **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. O piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
 - **Fixar pés ao mover o quadril** começa ligado em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. Os joelhos se ajustam juntos dentro do alcance das pernas. Tornozelos e pontas dos pés conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
-- Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites. O modelo permite cruzamentos de membros. Não há simulação de colisões.
+- Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites.
 - Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.
 - Em **Livre (deformar)**, cada controle se move sozinho e pode esticar ou separar os segmentos. Voltar a Articulado conserva as medidas atuais. **Reparar pose** reconecta os membros usando as proporções escolhidas e tenta preservar suas direções. O editor volta ao modo Articulado. É possível desfazer a reconstrução antes de aplicar a pose.
 - **Profundidade** desloca o ponto para a frente ou para trás na direção do corpo. Experimente com a câmera de perfil. Para pontos sobrepostos, escolha o nome na lista e use as setas. Segure Shift para mover mais. Dentro do editor, Ctrl+Z desfaz e Ctrl+Shift+Z refaz. O histórico da pose termina ao fechar o editor.
@@ -101,4 +139,4 @@ Com Python 3.12, execute `python -B -m unittest discover -s tests` e `python bui
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--poses` para o aceno em três corpos, `--cruzados` para os braços cruzados, `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

@@ -94,6 +94,8 @@ def shot(widget, name):
     spin(45)
     assert widget.grab().save(str(Path("local", name + ".png").resolve()))
 
+runpy.run_path("tests/contacts.py")["test"](shot, log)
+runpy.run_path("tests/poses.py")["test"](app, shot, log)
 runpy.run_path("tests/library_cases.py")["test"](log)
 runpy.run_path("tests/reuse.py")["test"](app, shot, log)
 runpy.run_path("tests/measures.py")["test"](app, shot, log)
@@ -634,12 +636,24 @@ def simulate():
     assert not dialog.pin.isChecked() and dialog.board.frame == [.92, 0., 5.]
     dialog.pin.click()
     dialog.floor.click()
+    dialog.mode.setCurrentText("Realista")
     dialog.load_pose(3)
     dialog.view_preset(6)
     dialog.apply_btn.click()
 QTimer.singleShot(100, simulate)
 panel.edit_pose()
 doc.waitForDone()
+assert panel._realistic
+reopened_modes = []
+def check_movement():
+    dialog = next(d for d in panel.findChildren(PoseEditor) if d.isVisible())
+    reopened_modes.append(dialog.mode.currentText())
+    dialog.mode.setCurrentText("Articulado")
+    dialog.reject()
+QTimer.singleShot(100, check_movement)
+panel.edit_pose()
+assert reopened_modes == ["Realista"] and panel._realistic
+log("PASS modo Realista mantido ao reabrir o editor e cancelar uma troca")
 assert before != data(doc, guide)
 assert layers.lookup(doc)[1]["config"]["pitch"] == -50
 c = layers.lookup(doc)[1]["config"]

@@ -85,6 +85,7 @@ class StudyDock(DockWidget):
         self.frame = self.scene = None
         self.legacy = False
         self._first_study = True
+        self._realistic = False
         self._target = None
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -269,7 +270,10 @@ class StudyDock(DockWidget):
         target = self._target
         dialog = PoseEditor(self._values()[0], self)
         try:
+            if self._realistic:
+                dialog.mode.setCurrentText("Realista")
             if dialog.exec_() == QDialog.Accepted and target == self._target:
+                self._realistic = dialog.board.realistic
                 self._loading = True
                 try:
                     self._load(dialog.board.config())

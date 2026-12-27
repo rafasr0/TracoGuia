@@ -1,4 +1,4 @@
-"""Biblioteca local de manequins. Cada arquivo guarda somente um corpo e sua pose."""
+"""Bibliotecas locais de manequins e poses, com arquivos independentes."""
 
 import json
 import re
@@ -9,10 +9,9 @@ from uuid import uuid4
 
 from PyQt5.QtCore import QIODevice, QLockFile, QSaveFile, QStandardPaths
 
-from . import guides, proportions, rig3d, scene3d
+from . import guides, posture, proportions, rig3d, scene3d
 
 
-_FORMAT = "tracoguia.manequim"
 _MAX_BYTES = 64 * 1024
 _ID = re.compile(r"[0-9a-f]{32}")
 _FIELDS = ("points", "parts", "top", "bottom", "proportions", *scene3d.TRAITS)
@@ -20,7 +19,7 @@ _FIELDS = ("points", "parts", "top", "bottom", "proportions", *scene3d.TRAITS)
 
 def _name(value):
     if not isinstance(value, str):
-        raise ValueError("Dê um nome ao manequim.")
+        raise ValueError("Digite um nome.")
     name = unicodedata.normalize("NFC", " ".join(value.split()))
     if not 1 <= len(name) <= 48 or not name.isprintable():
         raise ValueError("Use um nome de 1 a 48 caracteres visíveis.")
@@ -62,41 +61,40 @@ def instantiate(model, use_pose=False):
     return scene3d.model(data)
 
 
-class Library:
+class _Storage:
+    """Arquivo JSON por item. As duas bibliotecas têm pastas e formatos distintos."""
+
     def __init__(self, folder=None):
         if folder is None:
             root = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
             if not root:
                 raise OSError("Não foi possível localizar a pasta de dados do Krita.")
-            folder = Path(root) / "tracoguia" / "manequins"
+            folder = Path(root) / "tracoguia" / self.directory
         self.folder = Path(folder)
         self.skipped = 0
 
     def _path(self, uid):
         if not isinstance(uid, str) or not _ID.fullmatch(uid):
-            raise ValueError("Identificador de manequim inválido.")
+            raise ValueError("Identificador inválido.")
         return self.folder / (uid + ".json")
 
     def _read(self, path):
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_BYTES:
-            raise ValueError("Arquivo de manequim inválido ou muito grande.")
+            raise ValueError("Arquivo inválido ou muito grande.")
         with path.open("rb") as stream:
             raw = stream.read(_MAX_BYTES + 1)
         if len(raw) > _MAX_BYTES:
-            raise ValueError("Arquivo de manequim muito grande.")
+            raise ValueError("Arquivo muito grande.")
         try:
             entry = json.loads(raw.decode("utf-8"))
         except (ValueError, RecursionError) as exc:
-            raise ValueError("Não foi possível ler o arquivo do manequim.") from exc
-        if (not isinstance(entry, dict) or set(entry) != {"format", "version", "model"}
-                or entry["format"] != _FORMAT or type(entry["version"]) is not int
+            raise ValueError("Não foi possível ler o arquivo da biblioteca.") from exc
+        if (not isinstance(entry, dict) or set(entry) != {"format", "version", self.key}
+                or entry["format"] != self.format_id or type(entry["version"]) is not int
                 or entry["version"] != 1):
-            raise ValueError("Formato de manequim incompatível.")
-        data = entry["model"]
-        if not isinstance(data, dict) or data.keys() - {*_FIELDS, "name"}:
-            raise ValueError("Dados de manequim incompatíveis.")
-        return instantiate(data, use_pose=True)
+            raise ValueError("Formato de arquivo incompatível.")
+        return self._decode(entry[self.key])
 
     def items(self):
         """Entradas inválidas continuam no disco e não bloqueiam a biblioteca."""
@@ -116,11 +114,11 @@ class Library:
         return sorted(result, key=lambda pair: (_key(pair[1]["name"]), pair[0]))
 
     def save(self, name, model):
-        data = _individual(model, name)
-        payload = json.dumps({"format": _FORMAT, "version": 1, "model": data},
+        data = self._encode(model, name)
+        payload = json.dumps({"format": self.format_id, "version": 1, self.key: data},
                              ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
         if len(payload) > _MAX_BYTES:
-            raise ValueError("O manequim excede o tamanho permitido.")
+            raise ValueError("O arquivo excede o tamanho permitido.")
         self.folder.mkdir(parents=True, exist_ok=True)
         # Inclui a verificação de duplicatas na mesma seção crítica da gravação.
         lock = QLockFile(str(self.folder / ".biblioteca.lock"))
@@ -129,7 +127,7 @@ class Library:
         try:
             key = _key(data["name"])
             if any(_key(m["name"]) == key for _, m in self.items()):
-                raise ValueError("Já existe um manequim com esse nome. Escolha outro nome.")
+                raise ValueError("Já existe um item com esse nome. Escolha outro nome.")
             uid = uuid4().hex
             path = self._path(uid)
             if path.exists() or path.is_symlink():
@@ -139,7 +137,7 @@ class Library:
                 raise OSError(target.errorString())
             if target.write(payload) != len(payload):
                 target.cancelWriting()
-                raise OSError("Não foi possível gravar o manequim completo.")
+                raise OSError("Não foi possível gravar o arquivo completo.")
             if not target.commit():
                 raise OSError(target.errorString())
             return uid
@@ -151,3 +149,32 @@ class Library:
         # Revalide no momento da exclusão mesmo que a lista ainda esteja aberta.
         self._read(path)
         path.unlink()
+
+
+class Library(_Storage):
+    directory, key, format_id = "manequins", "model", "tracoguia.manequim"
+
+    @staticmethod
+    def _encode(model, name):
+        return _individual(model, name)
+
+    @staticmethod
+    def _decode(data):
+        if not isinstance(data, dict) or data.keys() - {*_FIELDS, "name"}:
+            raise ValueError("Dados de manequim incompatíveis.")
+        return instantiate(data, use_pose=True)
+
+
+class PoseLibrary(_Storage):
+    directory, key, format_id = "poses", "pose", "tracoguia.pose"
+
+    @staticmethod
+    def _encode(model, name):
+        return {"name": _name(name), "gesture": posture.capture(model)}
+
+    @staticmethod
+    def _decode(data):
+        if (not isinstance(data, dict) or set(data) != {"name", "gesture"}
+                or not posture.valid(data["gesture"])):
+            raise ValueError("Dados da pose incompatíveis.")
+        return {"name": _name(data["name"]), "gesture": data["gesture"]}
