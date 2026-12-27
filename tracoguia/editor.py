@@ -1,6 +1,7 @@
 """Editor modal de pose. Apenas 'Aplicar pose' confirma as alterações na guia."""
 from copy import deepcopy
 from math import dist
+from time import monotonic
 
 from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen
@@ -32,6 +33,7 @@ def reflected(points):
 
 class Board(QWidget):
     selection = pyqtSignal(str)
+    pin_requested = pyqtSignal()
     committed = pyqtSignal(dict)
     orbit = pyqtSignal(int, int)
     moved = pyqtSignal()
@@ -58,6 +60,7 @@ class Board(QWidget):
         self.table, self.show_table = settings.get("table"), settings.get("show_table", True)
         self.active = "chest" if self.pin_hands else "pelvis"
         self.anchor = None
+        self._pen_click = None
         self.linked = self.protect = True
         self.realistic = False
         self.contact = self.contact_point = self._path = None
@@ -71,10 +74,12 @@ class Board(QWidget):
         self.index = scene["active"] if scene else 0
         self.view = self.placing = None
         self.setMouseTracking(True)
+        self.setContextMenuPolicy(Qt.PreventContextMenu)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(230, 320)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setAccessibleName("Manequim articulado. Use as setas para mover o ponto selecionado.")
+        self.setAccessibleDescription("Clique com o botão direito em um ponto ou pressione F para fixar ou soltar.")
 
     @property
     def pins(self):
@@ -256,17 +261,19 @@ class Board(QWidget):
                     p.setBrush(QColor(26, 152, 125, 45))
                     p.drawEllipse(at, 10.5, 10.5)
                 if key in self.pins:
-                    p.setPen(QPen(QColor("#59398a"), 2))
+                    p.setPen(QPen(QColor("#59398a"), 3 if key == self.active else 2))
                     p.setBrush(QColor("#efe6fc"))
-                    p.drawRoundedRect(QRectF(at.x()-11, at.y()-11, 22, 22), 5, 5)
+                    radius = 12 if key == self.active else 11
+                    p.drawRoundedRect(QRectF(at.x()-radius, at.y()-radius, 2*radius, 2*radius), 5, 5)
                     if key != self.active:
                         p.setBrush(QColor("#69449a"))
                         p.drawEllipse(at, 4, 4)
                         continue
                 if key == self.active:
-                    p.setPen(Qt.NoPen)
-                    p.setBrush(QColor(205, 91, 39, 45))
-                    p.drawEllipse(at, 14, 14)
+                    if key not in self.pins:
+                        p.setPen(Qt.NoPen)
+                        p.setBrush(QColor(205, 91, 39, 45))
+                        p.drawEllipse(at, 14, 14)
                     p.setBrush(QColor("#b24c22"))
                     p.setPen(QPen(QColor("#ffffff"), 2))
                     p.drawEllipse(at, 8.5, 8.5)
@@ -391,22 +398,47 @@ class Board(QWidget):
                 self.committed.emit(original)
             self.update()
 
+    def _pointer_press(self, at, button, buttons):
+        if button == Qt.RightButton:
+            # A trava é um comando isolado. Não inicie nem encerre um
+            # arraste da articulação, do manequim ou da câmera.
+            if self.anchor is None and self.placing is None and self.rotating is None:
+                key = self.nearest(at)
+                if key is not None:
+                    self.select(key)
+                    self.pin_requested.emit()
+        elif button == Qt.LeftButton and not buttons & Qt.RightButton:
+            self.press(at)
+
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.press(event.localPos())
+        event.accept()
+        # O driver pode repetir o botão da caneta como mouse sintetizado.
+        # Descarte só essa cópia. Dois cliques reais continuam independentes.
+        pen, self._pen_click = self._pen_click, None
+        if (pen and event.button() == Qt.RightButton and event.source() != Qt.MouseEventNotSynthesized
+                and monotonic() - pen[1] < .15
+                and (event.localPos() - pen[0]).manhattanLength() <= QApplication.startDragDistance()):
+            return
+        self._pointer_press(event.localPos(), event.button(), event.buttons())
 
     def mouseMoveEvent(self, event):
-        self.drag(event.localPos())
+        if not event.buttons() & Qt.RightButton:
+            self.drag(event.localPos())
 
     def mouseReleaseEvent(self, event):
-        self.release()
+        if event.button() == Qt.LeftButton:
+            self.release()
 
     def tabletEvent(self, event):
         if event.type() == QEvent.TabletPress:
-            self.press(event.posF())
-        elif event.type() == QEvent.TabletMove:
+            button = event.button()
+            if button == Qt.NoButton:
+                button = Qt.RightButton if event.buttons() & Qt.RightButton else Qt.LeftButton
+            self._pen_click = (event.posF(), monotonic()) if button == Qt.RightButton else None
+            self._pointer_press(event.posF(), button, event.buttons())
+        elif event.type() == QEvent.TabletMove and not event.buttons() & Qt.RightButton:
             self.drag(event.posF())
-        elif event.type() == QEvent.TabletRelease:
+        elif event.type() == QEvent.TabletRelease and event.button() in (Qt.LeftButton, Qt.NoButton):
             self.release()
         event.accept()
 
@@ -549,8 +581,9 @@ class PoseEditor(QDialog):
         point_row.addWidget(mark)
         point_row.addWidget(label("Articulação", True), 1)
         self.pin_point = QCheckBox("Fixar ponto")
-        self.pin_point.setToolTip("Trava esta articulação durante a pose. Com o cotovelo fixo, arraste o pulso.")
+        self.pin_point.setToolTip("Clique com o botão direito no ponto ou pressione F para fixar ou soltar.")
         self.pin_point.clicked.connect(self.toggle_point)
+        self.board.pin_requested.connect(self.pin_point.click)
         point_row.addWidget(self.pin_point)
         QShortcut(QKeySequence("F"), self.board, activated=self.pin_point.click,
                   context=Qt.WidgetShortcut)
@@ -1049,7 +1082,7 @@ class PoseEditor(QDialog):
             b.setFocus()
 
     def pin_warning(self):
-        self.help.setText("Um ponto fixo impede a mudança. Desmarque Fixar ponto ou solte os pontos em Apoios.")
+        self.help.setText("Um ponto fixo impede a mudança. Clique com o botão direito no quadrado roxo para soltá-lo.")
 
     def point_status(self):
         key = self.board.active
@@ -1221,7 +1254,7 @@ class PoseEditor(QDialog):
             elif key.endswith("knee"):
                 text = "Joelho fixo. Mova o tornozelo para girar a canela."
             else:
-                text = "O quadrado roxo marca um ponto fixo. Desmarque Fixar ponto para movê-lo."
+                text = "Ponto fixo. Clique com o botão direito no quadrado roxo para soltá-lo."
         elif not self.board.linked:
             text = "No modo Livre você pode esticar o corpo. Para voltar, escolha Articulado em Movimento."
         elif not self.board.handles:

@@ -1,14 +1,14 @@
-# Traço Guia 0.13.0
+# Traço Guia 0.14.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.13.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.14.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
 ![Pose de chute com o pé esquerdo apoiado no editor 3D](dist/Chute-0.13.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.13.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.14.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
 
@@ -29,7 +29,7 @@ Abra **Guias → Novo estudo → Editar pose 3D**. O seletor de manequim, a vist
 3. Em **Escolher vista**, use **Perfil**. Arraste o **tornozelo direito** para cima e para a frente. Se os pontos coincidirem, selecione o tornozelo na lista **Articulação**.
 4. Mova a pélvis. O joelho de apoio dobra e a outra perna acompanha o quadril. Para chutar com a outra perna, troque os lados ou use **Ajustes da pose → Espelhar pose**.
 
-Os nomes dos lados seguem a vista frontal e permanecem iguais quando a câmera gira. Cada manequim guarda seus apoios no KRA. Para impedir que o próprio tornozelo seja arrastado, selecione-o e marque **Fixar ponto**.
+Os nomes dos lados seguem a vista frontal e permanecem iguais quando a câmera gira. Cada manequim guarda seus apoios no KRA. Para impedir que o próprio tornozelo seja arrastado, clique com o botão direito no ponto.
 
 ## Usar uma pose em outro personagem
 
@@ -94,9 +94,11 @@ A biblioteca é local. Cada manequim fica em um arquivo JSON na pasta `tracoguia
 
 ## Fixar articulações
 
-Para mover a mão sem deslocar o cotovelo, selecione o **cotovelo** no desenho ou na lista, marque **Fixar ponto** e arraste o **pulso** do mesmo lado. No modo **Articulado**, o antebraço gira em arco. Arraste a ponta da mão para girar só a palma. Experimente também fixar o joelho e arrastar o tornozelo.
+**Clique com o botão direito em um ponto** para fixá-lo. O quadrado roxo indica a trava. Clique de novo com o botão direito no mesmo ponto para soltá-lo. Na Wacom, use o botão da caneta configurado como clique direito. O comando funciona nas três abas, inclusive em tela cheia.
 
-Cada quadrado roxo indica um ponto fixo. Para soltar um, selecione-o e desmarque **Fixar ponto**. Para liberar todos os pontos do manequim selecionado, abra **Apoios → Soltar pontos fixos**. Os apoios de pés e mãos têm controles separados.
+Para mover a mão sem deslocar o cotovelo, clique com o botão direito no **cotovelo** e arraste o **pulso** do mesmo lado com o botão esquerdo ou com a ponta da caneta. No modo **Articulado**, o antebraço gira em arco. Arraste a ponta da mão para girar só a palma. Experimente também fixar o joelho e arrastar o tornozelo.
+
+Você também pode usar **F** com o foco no manequim ou marcar e desmarcar **Fixar ponto** na aba **Pose**. **Ctrl+Z** desfaz uma trava. Para liberar todos os pontos do manequim selecionado, abra **Apoios → Soltar pontos fixos**. Os apoios de pés e mãos têm controles separados.
 
 Pode haver várias travas por manequim. Uma combinação incompatível limita o gesto ou impede a troca de pose. As travas mantêm o ponto em relação ao manequim durante a articulação. Mover, girar ou redimensionar o corpo inteiro leva as travas junto. Salve o desenho em KRA para mantê-las. As marcas roxas só aparecem no editor.
 
