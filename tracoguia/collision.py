@@ -200,6 +200,7 @@ class Guard:
         self.enabled, self.realistic = enabled, realistic
         self.model = models[index]
         self.transform = Transform(self.model)
+        self.foot_size = self.model.get("proportions", {}).get("foot", 100) / 100
         self.others = [(i, _parts(m["points"], Transform(m)), _space(m))
                        for i, m in enumerate(models) if enabled and i != index]
         self.local = [(i, _map(parts, space, _space(self.model))) for i, parts, space in self.others]
@@ -358,7 +359,15 @@ class Guard:
         return None
 
     def move(self, original, key, start, target, *, pins=(), pin_feet=False, pin_hands=()):
+        floor = self.transform.local_floor
+        slide = self.realistic and pin_feet and key not in pins and key.endswith(("_ankle", "_foot"))
+        if slide and key.endswith("_ankle"):
+            slide = not any(k in pins for k in rig3d._MEMBERS[key][1:])
+        goal = anatomy.floor_target(original, key, target, floor, self.foot_size) if slide else target
+
         def solve(pos):
+            if slide:
+                pos = goal if pos == target else anatomy.floor_target(original, key, pos, floor, self.foot_size)
             return locks.move(original, key, *pos, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
 
         wrist = key if key.endswith("_wrist") and key[:2]+"elbow" not in pins else None
@@ -366,15 +375,21 @@ class Guard:
         if (self.realistic and key.endswith(("_wrist", "_ankle"))
                 and rig3d._MEMBERS[key][-1] not in pins):
             def follow(q):
-                return anatomy.follow_tip(original, q, key, self.transform.local_floor)
-        return self._limit(self.model["points"], start, target, solve, wrist, follow)
+                return anatomy.follow_tip(original, q, key, floor, self.foot_size, pin_feet)
+        q, reached, hit = self._limit(self.model["points"], start, target, solve, wrist, follow, pin_feet)
+        if not hit and goal != target:
+            hit = anatomy.Limit(key[:2] + "ankle", "piso")
+        return q, reached, hit
 
-    def _limit(self, points, start, target, solve, wrist=None, follow=None):
+    def _limit(self, points, start, target, solve, wrist=None, follow=None, pin_feet=False):
         """Segue a trajetória da caneta e refina o primeiro contato.
 
         A distância entre as articulações é verificada depois da cinemática
         inversa. Um pequeno movimento do pulso pode mover muito o cotovelo.
         """
+        def limits(q):
+            return anatomy.excess(q, self.transform.local_floor, self.foot_size, pin_feet)
+
         def evaluate(q):
             if follow:
                 q = follow(q)
@@ -389,7 +404,7 @@ class Guard:
                         now = self.contacts(q)
                     hit = _worse(depths, now)
             if self.realistic and not hit:
-                now.update(anatomy.excess(q))
+                now.update(limits(q))
                 hit = _worse(depths, now)
             return q, now, hit
 
@@ -398,7 +413,7 @@ class Guard:
             return points, target, None
         lo, last, depths = start, points, self.contacts(points)
         if self.realistic:
-            depths.update(anatomy.excess(points))
+            depths.update(limits(points))
         # Separe o caminho do alvo original da correção de contato. Um
         # cotovelo já desviado não deve subdividir o gesto indefinidamente.
         previous = solve(start) if wrist or follow else points

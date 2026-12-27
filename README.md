@@ -1,14 +1,14 @@
-# Traço Guia 0.12.1
+# Traço Guia 0.12.2
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.12.1.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.12.2.zip) · [Manual do painel](tracoguia/Manual.html)
 
 ![A mesma pose de aceno em três corpos diferentes](dist/Poses-0.12.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.12.1.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.12.2.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
 
@@ -42,6 +42,10 @@ O modo Realista usa aproximações para desenho. Atua ao mover os controles e pr
 
 ### Apoiar os pés no modo Realista
 
+Para recuar a perna, arraste o **tornozelo**. Use a **ponta do pé** para ajustar a direção dos dedos. No agachamento, o limite azul acompanha a dobra do joelho e o giro da bacia. Ao levantar e baixar o tornozelo, o pé acompanha a canela.
+
+Com **Fixar pés ao mover o quadril** marcado, a sola pode deslizar sobre o piso durante o arraste do pé. A proteção contra atravessar o chão continua ativa mesmo se a grade estiver oculta ou se você desligar **Evitar colisões**. Para baixar a figura livremente pela pélvis, desmarque a fixação.
+
 Em **Apoios**, deixe **Fixar pés ao mover o quadril** marcado e clique em **Pés no chão**. O editor alinha o calcanhar e a frente do pé com o piso. Se faltar alcance, pode aproximar o pé do quadril ou ajustar a altura da bacia. Com a fixação desligada, o botão baixa ou levanta o corpo até o primeiro apoio e permite manter a outra perna no ar.
 
 Se uma pose antiga estiver apoiada só nas pontas dos dedos ou com um pé virado para trás, experimente o botão novamente. Uma trava incompatível ou uma colisão sem solução mantém a pose como estava. **Desfazer** volta ao gesto anterior.
@@ -54,7 +58,7 @@ Para cruzar os braços, traga um pulso para a frente em **Profundidade**, passe-
 
 ![Contato entre o braço e o tronco no editor](dist/Colisao-0.12.png)
 
-A proteção usa volumes aproximados da cabeça, do tronco e dos membros. Roupas, mesa e piso são referências visuais. Nas junções dos membros, em poses extremas ou ao trocar medidas e poses prontas, ainda pode haver interseções. O editor permite afastar partes que já se sobrepõem. Para uma sobreposição intencional, desmarque **Evitar colisões**. Em **Livre (deformar)** a proteção fica suspensa.
+A proteção usa volumes aproximados da cabeça, do tronco e dos membros. Roupas e mesa ficam fora desse cálculo. O apoio das solas no piso tem controle próprio em **Realista**. Nas junções dos membros, em poses extremas ou ao trocar medidas e poses prontas, ainda pode haver interseções. O editor permite afastar partes que já se sobrepõem. Para uma sobreposição intencional, desmarque **Evitar colisões**. Em **Livre (deformar)** a proteção fica suspensa.
 
 ## Reutilizar um personagem em outros desenhos
 
@@ -128,7 +132,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 - A câmera permite um giro completo de 360° e uma inclinação de −85° a +85°. Há seis vistas prontas. Para deixar o editor mais limpo, desmarque **Mostrar pontos**. Os controles nunca aparecem na camada de construção.
 - A perspectiva é calculada com volumes tridimensionais. A camada recebe as linhas da vista escolhida. A pose, a câmera e a escolha de fixar os pés ficam no KRA. Se você mudar de ângulo depois de desenhar, os seus traços permanecem no mesmo lugar.
 - O editor oferece cinco poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
-- **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. O piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
+- **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. Com os pés soltos, o piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
 - **Fixar pés ao mover o quadril** começa ligado em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. Os joelhos se ajustam juntos dentro do alcance das pernas. Tornozelos e pontas dos pés conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
 - Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites.
 - Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.

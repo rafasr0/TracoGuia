@@ -25,6 +25,14 @@ def pads(p, side, scale=1.):
 
 
 class GroundTests(unittest.TestCase):
+    def test_fast_sole_matches_visible_mesh(self):
+        p = rig3d.preset()
+        for size in (.65, 1., 1.45):
+            for delta in ((0, 24, 0), (0, 78, 0), (26, -30, -48), (-62, 40, 8), (0, 34, 82)):
+                p["l_foot"] = v.add(p["l_ankle"], delta)
+                fast = v.foot_pads(p["l_ankle"], p["l_foot"], size)
+                self.assertLess(dist(fast, pads(p, "l_", size)), 1.e-7, (size, delta))
+
     def assert_support(self, model, result):
         self.assertTrue(rig3d.valid(result))
         self.assertFalse(anatomy.excess(result))
@@ -99,6 +107,22 @@ class GroundTests(unittest.TestCase):
         self.assertFalse(anatomy.excess(result))
         self.assertEqual(settle(dict(m, points=result)), result)
 
+    def test_unpinned_seated_pose_preserves_pointed_foot(self):
+        p = rig3d.preset(3)
+        level = max(posture.soles(p, {}))
+        model = actor(p, pin_feet=False, floor_level=level)
+        guard = collision.Guard([model], 0, realistic=True)
+        move, _, _ = guard.move(p, "l_knee", p["l_knee"], (154, 776, -17))
+        model["points"] = move
+        result = settle(model)
+        left, right = posture.soles(result, {})
+        self.assertAlmostEqual(right, level, delta=1.e-5)
+        self.assertLess(left, right)
+        self.assertLess(dist(v.sub(result["l_foot"], result["l_ankle"]),
+                             v.sub(move["l_foot"], move["l_ankle"])), 1.e-6)
+        self.assertFalse(anatomy.excess(result))
+        self.assertEqual(settle(dict(model, points=result)), result)
+
     def test_lowering_a_figure_cannot_cross_another(self):
         first = study(rig3d.preset(), y=790, scale=75)
         other = study(rig3d.preset(), scale=65)
@@ -114,6 +138,32 @@ class GroundTests(unittest.TestCase):
             m["points"] = rig3d.plant(q, offsets)  # resultado do botão na 0.12.0
             self.assertGreater(abs(pads(m["points"], key[:2])[0] - pads(m["points"], key[:2])[1]), 20)
             self.assert_support(m, settle(m))
+
+    def test_recover_reversed_feet_after_squat(self):
+        pose, _, _ = real(rig3d.preset(), "pelvis", (300, 552, 0), True, pin_feet=True)
+        # Direção obtida ao arrastar as pontas para trás na versão 0.12.1.
+        for side, sign in (("l_", -1), ("r_", 1)):
+            a = pose[side+"ankle"]
+            axis = v.unit((sign*19.17, 37.59, -78.39))
+            pose[side+"foot"] = v.offset(a, axis, dist(a, pose[side+"foot"]))
+        self.assertTrue(anatomy.excess(pose))
+        model = study(pose)
+        corrected = settle(model)
+        self.assert_support(model, corrected)
+        self.assertFalse(anatomy.excess(corrected, model["floor_level"], support=True))
+
+    def test_single_support_crossed_step(self):
+        for size in (65, 100, 145):
+            sizes = {"foot": size}
+            p = proportions.resize(rig3d.preset(1), {}, sizes, pin_feet=False)
+            level = max(posture.soles(p, sizes))
+            m = actor(p, floor_level=level, pin_feet=False, proportions=sizes)
+            guard = collision.Guard([m], 0, realistic=True)
+            m["points"], _, _ = guard.move(p, "r_knee", p["r_knee"], (242, 395, -34))
+            q = settle(m)
+            self.assertFalse(anatomy.excess(q, level, size/100))
+            self.assertAlmostEqual(max(posture.soles(q, sizes)), level, delta=1.e-5)
+            self.assertEqual(q, settle(dict(m, points=q)))
 
     def test_all_starters(self):
         for i in range(5):

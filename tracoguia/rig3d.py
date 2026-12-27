@@ -203,7 +203,10 @@ def _hinge(p, chain):
     direction = _unit(chord)
     bias = (0, 0, -1 if joint.endswith("elbow") else 1)
     fallback = _unit(_rejection(bias, direction), _normal(direction))
-    hint = _unit(_rejection(arm, direction), fallback)
+    # Na extensão completa, subtrair duas projeções quase iguais deixa
+    # um resíduo axial. O duplo produto mantém a dobra perpendicular ao
+    # eixo ao normalizar esse vetor, mesmo com segmentos assimétricos.
+    hint = _unit(_cross(direction, _cross(arm, direction)), fallback)
     return a, b, direction, hint
 
 

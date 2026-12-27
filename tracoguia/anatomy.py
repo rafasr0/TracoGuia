@@ -3,7 +3,7 @@
 O modo Realista mede os gestos nos referenciais do tórax e da bacia, antes
 da projeção. Não há marcadores de torção no antebraço nem nos dedos.
 """
-from math import acos, asin, degrees
+from math import acos, asin, degrees, sqrt
 from typing import NamedTuple
 
 from . import body3d as v, rig3d
@@ -22,7 +22,54 @@ def _angle(u, w):
     return _degrees(v.dot(u, w))
 
 
-def excess(p):
+def _clip_toe(a, b, floor, size):
+    """A ponta descreve uma esfera. Encontre a inclinação até o contato."""
+    if max(v.foot_pads(a, b, size)) <= floor + 1.e-6:
+        return b
+    x, dy, z = v.sub(b, a)
+    radius = v.length((x, dy, z))
+    flat = v.flat_foot(radius, size)
+    if flat is None or a[1] + flat[2] > floor + 1.e-6:
+        # Nem a sola plana cabe. O limitador vai reter a perna inteira.
+        return b
+    azimuth = v.unit((x, 0., z), v.Z)
+
+    def at(drop):
+        span = sqrt(max(0., radius*radius - drop*drop))
+        return v.offset(v.offset(a, v.Y, drop), azimuth, span)
+
+    low, high = flat[0], dy
+    for _ in range(24):
+        mid = (low + high) / 2
+        if max(v.foot_pads(a, at(mid), size)) <= floor:
+            low = mid
+        else:
+            high = mid
+    return at(low)
+
+
+def floor_target(p, key, target, floor, size):
+    """Deslize o controle no piso sem perder o movimento lateral da caneta."""
+    _, _, end, tip = rig3d._MEMBERS[key]
+    a, b = p[end], p[tip]
+    level = max(v.foot_pads(a, b, size))
+    if key == end:
+        # No ar o pé ainda vai girar com a canela. O contato é medido
+        # depois dessa rotação, quando a nova altura da sola é conhecida.
+        if level < floor - 1.e-5:
+            return target
+        return (target[0], min(target[1], a[1] + max(0., floor - level)), target[2])
+    # Mantenha a liberdade de giro mesmo que o alvo esteja abaixo do piso.
+    radius = v.length(v.sub(b, a))
+    direction = v.sub(target, a)
+    if v.length(direction) < 1.e-8:
+        return target
+    dest = v.offset(a, v.unit(direction), radius)
+    adjusted = _clip_toe(a, dest, max(floor, level), size)
+    return target if adjusted == dest else adjusted
+
+
+def excess(p, floor=None, size=1., support=False):
     """Retorne apenas excessos, separados por ponto e tipo de movimento.
 
     Uma pose importada fora dos limites pode voltar aos poucos. Só o aumento
@@ -83,7 +130,35 @@ def excess(p):
             angle = _angle(w, e)
             check(end, "flexão", angle, 121)
             check(end, "extensão", 180 - angle, 166)
-            check(end, "giro", _angle(e, v.unit(v.cross(lateral, w), front)), 98)
+            # O ângulo entre a canela e o pé mede a flexão, mas esconde
+            # a torção quando o pé fica quase paralelo à canela. Compare
+            # as direções no plano perpendicular ao osso.
+            forward = v.unit(v.cross(lateral, w), front)
+            toes = v.unit(rig3d._rejection(e, w), forward)
+            check(end, "giro", _angle(toes, forward), max(62., min(85., 115. - 2*flex)))
+            # Quando o joelho dobra, o plano da coxa com a canela indica
+            # a frente da perna. Quase reta, essa referência é instável.
+            knee = v.unit(rig3d._rejection(u, w), forward)
+            check(end, "alinhamento", _angle(toes, knee), max(64., 180. - 4*flex))
+            # Numa passada, compare o rumo dos dedos com a frente da
+            # bacia. Quando o pé aponta para baixo, a projeção perde valor.
+            facing = v.unit(v.cross(right, v.Y), v.Z)
+            heading = v.unit((e[0], 0., e[2]), facing)
+            yaw = _angle(heading, facing)
+            over = yaw - (84. + 360.*max(0., abs(e[1]) - .6))
+            if floor is not None:
+                height = floor - max(v.foot_pads(p[end], p[tip], size))
+                if support:
+                    check(end, "piso", -height, 0.)
+                # Em apoio, alinhe os dedos também ao plano de dobra do
+                # joelho. Essa referência desaparece na extensão completa.
+                pole = v.cross(v.Y, v.cross(u, w))
+                turn = _angle(heading, v.unit(pole, facing))
+                allowance = max(42., 180. - 245.*v.length(pole))
+                # Na ponta do pé, não use o rumo de uma projeção quase nula.
+                release = 2*max(0., height) + 600.*max(0., abs(e[1]) - .78)
+                over = max(over, max(yaw - 70., turn - allowance) - release)
+            check(end, "direção", over, 0.)
         # Um membro quase reto não tem um plano de dobra bem definido.
         # Perto da extensão, limite o desvio em vez de travar na singularidade.
         if v.length(preferred) > 1.e-5 and flex > 2.:
@@ -92,7 +167,7 @@ def excess(p):
     return issues
 
 
-def follow_tip(original, points, end, floor):
+def follow_tip(original, points, end, floor, size=1., support=False):
     """A palma acompanha o antebraço. O pé acompanha a canela ao sair do chão."""
     _, joint, _, tip = rig3d._MEMBERS[end]
     before = v.unit(v.sub(original[end], original[joint]))
@@ -102,9 +177,14 @@ def follow_tip(original, points, end, floor):
     if tip.endswith("foot"):
         # A sola fica livre gradualmente. Nos movimentos do quadril a
         # cinemática dos apoios já mantém os dois controles do pé parados.
-        lift = floor - max(points[tip][1] + 6, points[end][1] + 42)
+        # A altura inicial também conta. Ao baixar o tornozelo, desfaça a
+        # rotação da subida antes de verificar a direção e o contato no piso.
+        lift = floor - min(max(v.foot_pads(p[end], p[tip], size))
+                           for p in (original, points))
         angle *= min(1., max(0., lift / max(1., v.length(fingers))))
     dest = v.add(points[end], rig3d._spin(fingers, axis, angle))
+    if support and tip.endswith("foot"):
+        dest = _clip_toe(points[end], dest, floor, size)
     if not rig3d._inside(dest):
         return points
     return dict(points, **{tip: dest})
@@ -113,6 +193,10 @@ def follow_tip(original, points, end, floor):
 def hint(limit):
     key = limit.joint
     name = rig3d.LABELS[key]
+    if limit.reason == "piso":
+        return name + " no chão. Levante o tornozelo para apontar o pé para baixo."
+    if key.endswith("ankle") and limit.reason in ("giro", "alinhamento", "direção"):
+        return name + " no limite do giro. Para recuar a perna, arraste o tornozelo."
     if limit.reason == "sentido da dobra":
         tip = "Mova o tornozelo para dobrar o joelho." if key.endswith("knee") else "Mova o pulso para dobrar o cotovelo."
         return name + " no limite da dobra. " + tip

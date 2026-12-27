@@ -1,5 +1,5 @@
 """Apoio dos pés no modo Realista. A sola é medida na própria malha do editor."""
-from functools import lru_cache
+from functools import partial
 from math import atan2, cos, dist, hypot, radians, sin, sqrt
 
 from . import anatomy, body3d as v, collision, rig3d
@@ -12,34 +12,12 @@ _OBSTACLE = "O apoio causaria uma colisão. Afaste as figuras ou ajuste as perna
 _DAMAGED = "O pé não tem comprimento suficiente. Use Reparar pose em Ajustes do corpo."
 
 
-def _pads(ankle, toe, size):
-    rings = v._foot("", ankle, toe, size)["rings"]
-    return tuple(max(pt[1] for row in rows for pt in row) for rows in (rings[:2], rings[2:]))
-
-
-@lru_cache(maxsize=128)
-def _flat(length, size):
-    """Altura da ponta que apoia calcanhar e antepé sem encurtar o pé."""
-    lo, hi = 0., min(length, 52.)
-    for _ in range(25):
-        y = (lo + hi) / 2
-        span = sqrt(max(0., length*length - y*y))
-        heel, ball = _pads((0., 0., 0.), (0., y, span), size)
-        if heel > ball:
-            lo = y
-        else:
-            hi = y
-    if span < 1. or abs(heel - ball) > 1.e-4:
-        raise ValueError(_DAMAGED)
-    return y, span, max(heel, ball)
-
-
 class _Foot:
-    def __init__(self, p, chain, size, floor, front):
+    def __init__(self, p, chain, size, floor, front, both):
         hip, knee, ankle, toe = chain
         self.chain = chain
         a, b = p[ankle], p[toe]
-        self.heel, self.ball = _pads(a, b, size)
+        self.heel, self.ball = v.foot_pads(a, b, size)
         self.sole = max(self.heel, self.ball)
         self.floor = floor
         self.sign = -1 if hip.startswith("l_") else 1
@@ -47,6 +25,10 @@ class _Foot:
         axis = v.sub(b, a)
         yaw = self.sign * atan2(v.dot(axis, right), v.dot(axis, front))
         aligned = radians(-15) - _EPS <= yaw <= radians(54) + _EPS
+        if not both:
+            # Uma passada cruzada pode apontar para dentro. Não force a
+            # abertura de uma base dupla quando só uma perna recebe o peso.
+            aligned = abs(yaw) <= radians(70)
         # Preserve o rumo escolhido pelo artista. Se os dedos estão virados
         # para trás, recupere a direção pelo joelho no referencial da bacia.
         if not aligned or hypot(axis[0], axis[2]) < .45 * v.length(axis):
@@ -62,7 +44,10 @@ class _Foot:
         if self.stable:
             self.delta, self.height = axis, self.sole - a[1]
         else:
-            rise, span, self.height = _flat(dist(a, b), size)
+            flat = v.flat_foot(dist(a, b), size)
+            if flat is None:
+                raise ValueError(_DAMAGED)
+            rise, span, self.height = flat
             self.delta = v.offset(v.mul(self.forward, span), v.Y, rise)
         self.shift = floor - self.height - a[1]
         self.hinge = rig3d._hinge(p, chain)
@@ -81,7 +66,7 @@ class _Foot:
         """Alternativas de rumo próximas, sem mexer na altura da sola."""
         _, _, ankle, toe = self.chain
         delta = v.sub(q[toe], q[ankle])
-        for yaw in sorted(map(radians, range(-15, 55, 3)), key=lambda a: abs(a-self.yaw)):
+        for yaw in sorted(map(radians, range(-69, 70, 3)), key=lambda a: abs(a-self.yaw)):
             angle = (yaw - self.yaw) * self.sign
             dest = v.add(q[ankle], rig3d._spin(delta, v.Y, angle))
             if rig3d._inside(dest):
@@ -92,6 +77,27 @@ class _Foot:
         axis = v.unit(v.sub(q[ankle], q[hip]))
         pole = v.unit(rig3d._rejection(self.forward, axis), rig3d._normal(axis))
         q[knee] = rig3d._bend(q[hip], axis, dist(q[hip], q[ankle]), (*self.hinge[:2], axis, pole))
+
+    def single_support(self, q, hands):
+        """Destrave a dobra do joelho de apoio sem arrastar o tornozelo."""
+        hip, _, ankle, _ = self.chain
+        x, gap, z = v.sub(q[ankle], q[hip])
+        reach = sum(self.hinge[:2]) * .9995
+        room = sqrt(max(0., reach*reach - x*x - z*z)) - gap
+        for amount in (0., .18, .4, .65, .85, 1.):
+            if amount and room < _EPS:
+                break
+            trial = q.copy()
+            if amount:
+                target = v.offset(q["pelvis"], v.Y, -room*amount)
+                trial = rig3d.move(q, "pelvis", *target, pin_hands=hands)
+                trial = rig3d.move(trial, ankle, *q[ankle])
+                if dist(trial[ankle], q[ankle]) > _EPS:
+                    continue
+                yield trial
+                trial = trial.copy()
+            self.bend_forward(trial)
+            yield trial
 
 
 def _candidates(p, feet, both, hands):
@@ -106,6 +112,18 @@ def _candidates(p, feet, both, hands):
             if f.shift - dy < _EPS or f.sole + dy > f.floor + _EPS:
                 q[toe] = v.add(q[ankle], f.delta)
         yield q
+        # A perna sem apoio pode estar dobrada demais para assentar a
+        # segunda sola. Preserve a direção da ponta e dê só a folga
+        # necessária ao tornozelo, resolvendo o joelho pelo mesmo gesto.
+        for f in feet:
+            gap = f.sole + dy - f.floor
+            if f.shift - dy > _EPS and gap > _EPS:
+                _, _, ankle, toe = f.chain
+                free = dict(q, **{toe: v.add(q[ankle], v.sub(p[toe], p[ankle]))})
+                yield rig3d.move(free, ankle, *v.offset(q[ankle], v.Y, -gap - 1.))
+        for f in feet:
+            if f.shift - dy < _EPS:
+                yield from f.single_support(q, hands)
         return
 
     hands_fit = rig3d._hand_support(p, hands)
@@ -132,10 +150,10 @@ def _candidates(p, feet, both, hands):
             yield adjusted
 
 
-def _orient(q, feet, old, guard, contacts, pins):
+def _orient(q, feet, old, guard, contacts, pins, limits):
     """Tente primeiro um pequeno giro do próprio pé em vez de mover a perna."""
     def blocked(p, ankle, toe):
-        if any(k.joint == ankle and d > old.get(k, 0.) + _EPS for k, d in anatomy.excess(p).items()):
+        if any(k.joint == ankle and d > old.get(k, 0.) + _EPS for k, d in limits(p).items()):
             return True
         return any((k[0] == toe or (k[1] is None and k[2] == toe))
                    and d > contacts.get(k, 0.) + _EPS for k, d in guard.contacts(p).items())
@@ -168,11 +186,12 @@ def settle(models, index, protect=True):
     floor = model["floor_level"]
     _, _, front = v._across(p, "hip", v.sub(p["pelvis"], p["waist"]))
     front = v.unit((front[0], 0., front[2]), v.Z)
-    feet = [_Foot(p, chain, size, floor, front) for chain in rig3d._LEG_CHAINS]
     both = model.get("pin_feet", True)
+    feet = [_Foot(p, chain, size, floor, front, both) for chain in rig3d._LEG_CHAINS]
     pins = model.get("pins", ())
     hands = model.get("pin_hands", ())
-    old = anatomy.excess(p)
+    limits = partial(anatomy.excess, floor=floor, size=size)
+    old = limits(p)
     if (all(f.stable for f in feet)
             and not any(k.joint in rig3d._LEGS for k in old)):
         if not _clear_path(models, index, p, protect):
@@ -190,16 +209,16 @@ def settle(models, index, protect=True):
             continue
         for k in pins:
             q[k] = p[k]
-        issues = anatomy.excess(q)
+        issues = limits(q)
         if issues or collision._worse(contacts, guard.contacts(q)):
             # Um desenho antigo pode ter sido salvo com a sola no piso e o
             # tornozelo já torcido. Tente corrigir também o excesso anterior.
-            q = _orient(q, feet, {} if both else old, guard, contacts, pins)
-            issues = anatomy.excess(q)
+            q = _orient(q, feet, {} if both else old, guard, contacts, pins, limits)
+            issues = limits(q)
         if any(amount > old.get(key, 0.) + _EPS or (both and key.joint in rig3d._LEGS)
                for key, amount in issues.items()):
             continue
-        heights = [max(_pads(q[ankle], q[toe], size)) for _, _, ankle, toe in rig3d._LEG_CHAINS]
+        heights = [max(v.foot_pads(q[ankle], q[toe], size)) for _, _, ankle, toe in rig3d._LEG_CHAINS]
         if abs(max(heights) - floor) > _EPS or (both and abs(min(heights) - floor) > _EPS):
             continue
         if collision._worse(contacts, guard.contacts(q)) or not _clear_path(models, index, q, protect):

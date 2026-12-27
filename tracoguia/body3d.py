@@ -1,6 +1,7 @@
 """Volumes do manequim em coordenadas de cena. X à direita, Y abaixo, Z à frente."""
 
-from math import cos, sin, sqrt, tau
+from functools import lru_cache
+from math import cos, hypot, sin, sqrt, tau
 
 
 X = (1.0, 0.0, 0.0)
@@ -294,6 +295,42 @@ def _hand(prefix, wrist, fingers, size=1.):
     return _piece(prefix + "hand", rings, (1,))
 
 
+# Fração até a ponta, deslocamento vertical e longitudinal, raios do anel.
+# A malha visível e a verificação do piso compartilham as mesmas seções.
+_FOOT = ((0., 24., -14., 9., 12.), (0., 19., 0., 14., 23.),
+         (.43, 11., 0., 15., 15.), (.80, 3., 0., 18., 11.), (1., 0., 0., 11., 6.))
+
+
+def foot_pads(ankle, toe, size):
+    """Alturas do calcanhar e do antepé sem criar os 80 vértices a cada amostra."""
+    dx, dy, dz = sub(toe, ankle)
+    span = hypot(dx, dz) / size
+    length = hypot(span, dy - 24.)
+    # O eixo da largura é horizontal. A altura extrema é a do centro
+    # mais a projeção vertical do raio no plano longitudinal do pé.
+    slope, vertical = ((dy - 24.) / length, span / length) if length > 1.e-8 else (0., 1.)
+    levels = [ankle[1] + t*dy + y + z*slope + depth*vertical
+              for t, y, z, _, depth in _FOOT]
+    return max(levels[:2]), max(levels[2:])
+
+
+@lru_cache(maxsize=128)
+def flat_foot(length, size):
+    """Desnível, alcance horizontal e altura da sola de um pé apoiado."""
+    lo, hi = 0., min(length, 52.)
+    for _ in range(25):
+        y = (lo + hi) / 2
+        span = sqrt(max(0., length*length - y*y))
+        heel, ball = foot_pads((0., 0., 0.), (0., y, span), size)
+        if heel > ball:
+            lo = y
+        else:
+            hi = y
+    if span < 1. or abs(heel - ball) > 1.e-4:
+        return None
+    return y, span, max(heel, ball)
+
+
 def _foot(prefix, ankle, toe, size=1.):
     # O pé é modelado do calcanhar aos dedos, com a canela entrando no segundo anel.
     # A sola depende só dos dois controles do pé, mesmo ao dobrar o joelho.
@@ -308,13 +345,8 @@ def _foot(prefix, ankle, toe, size=1.):
     heel = offset(ankle, down, 24)
     heading = unit(sub(toe, heel), Z)
     width, _, up = frame(heading, cross(down, heading))
-    rings = [
-        ring(offset(heel, heading, -14), width, up, 9, 12),
-        ring(offset(ankle, down, 19), width, up, 14, 23),
-        ring(offset(mix(ankle, toe, .43), down, 11), width, up, 15, 15),
-        ring(offset(mix(ankle, toe, .80), down, 3), width, up, 18, 11),
-        ring(toe, width, up, 11, 6),
-    ]
+    rings = [ring(offset(offset(mix(ankle, toe, t), down, y), heading, z), width, up, rx, ry)
+             for t, y, z, rx, ry in _FOOT]
     return _piece(prefix + "foot", rings, (3,))
 
 

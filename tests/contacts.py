@@ -186,3 +186,79 @@ def test(shot, log):
     assert b.points == planted
     editor.reject()
     log("PASS Pés no chão no modo Realista, elevação com caneta, apoio, trava e histórico")
+
+    # Quadril para baixo, depois as duas pontas para trás vistas de perfil.
+    # Na 0.12.1 o anel azul aparecia só depois de o pé ficar ao contrário.
+    editor = PoseEditor(guides.default())
+    editor.resize(910, 890)
+    editor.mode.setCurrentText("Realista")
+    editor.supports.click()
+    editor.ensurePolished()
+    editor.grab()
+    b = editor.board
+    for key, movement in (("pelvis", (0, 133)), ("l_foot", (217, 4)), ("r_foot", (217, 4))):
+        before = deepcopy(b.points)
+        start = b.dot(key)
+        end = start + QPointF(*movement)
+        tablet(b, QEvent.TabletPress, start)
+        assert b.active == key
+        tablet(b, QEvent.TabletMove, end)
+        tablet(b, QEvent.TabletRelease, end)
+        assert dist(before[key], b.points[key]) > 1.
+        if key == "pelvis":
+            assert b.points[key][1] > 530
+            editor.set_camera(90, 0)
+        else:
+            assert b.contact == anatomy.Limit(key[:2] + "ankle", "direção")
+            assert "recuar a perna" in editor.help.text()
+            assert b.points[key][2] > b.points[key[:2] + "ankle"][2]
+            assert all(abs(y - b.floor_level) < 1.e-5 for y in floor3d.soles(b.points))
+    feet = deepcopy(b.points)
+    editor.set_camera(83, 0)
+    shot(editor, "limite-dos-pes")
+    editor.set_camera(123, 26)
+    shot(editor, "limite-obliquo")
+    editor.undo()
+    assert b.points == before
+    editor.redo()
+    assert b.points == feet
+    editor.ground_btn.click()
+    assert not anatomy.excess(b.points, b.floor_level, support=True)
+    editor.reject()
+    log("PASS agachar e arrastar os dois pés para trás sem inversão")
+
+    # Os dois outros modos já são exercitados em runner.py. Aqui cada
+    # controle precisa se mover com a caneta, inclusive com a câmera girada.
+    editor = PoseEditor(guides.default())
+    editor.mode.setCurrentText("Realista")
+    editor.resize(910, 890)
+    editor.ensurePolished()
+    editor.grab()
+    b = editor.board
+    for i in range(len(rig3d.PRESETS)):
+        editor.load_pose(i + 1)
+        editor.set_camera((-36, 24, 54, -65, 17)[i], 14)
+        base = deepcopy(b.points)
+        for key in rig3d.LABELS:
+            for dx, dy in ((-12, -8), (16, 9), (4, -16), (-8, 15)):
+                start = b.dot(key)
+                end = start + QPointF(dx, dy)
+                tablet(b, QEvent.TabletPress, start)
+                assert b.active == key, (i, key, b.active)
+                tablet(b, QEvent.TabletMove, end)
+                tablet(b, QEvent.TabletRelease, end)
+                q = b.points
+                assert rig3d.valid(q) and not anatomy.excess(q), (i, key)
+                assert max(floor3d.soles(q)) <= b.floor_level + 1.e-5, (i, key)
+                if q != base:
+                    editor.undo()
+                    assert b.points == base and b.realistic, (i, key)
+                    editor.redo()
+                    assert b.points == q and b.realistic
+                    editor.undo()
+                    if dist(base[key], q[key]) > .5:
+                        break
+            else:
+                raise AssertionError(("Controle imóvel", i, key))
+    editor.reject()
+    log("PASS modo Realista com caneta nos 21 pontos, 5 poses, câmera girada, desfazer e refazer")
