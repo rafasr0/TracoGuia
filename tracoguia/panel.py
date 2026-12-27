@@ -352,8 +352,9 @@ class StudyDock(DockWidget):
     def _load(self, c):
         self.legacy = "angle" in c
         self.scene = c.get("scene")
-        self.edit_button.setText("Editar cena 3D…" if self.scene else "Editar pose 3D…")
-        self.save_button.setText("Guardar cena em camada" if self.scene else "Guardar pose em camada")
+        multi = self.scene and len(self.scene["models"]) > 1
+        self.edit_button.setText("Editar cena 3D…" if multi else "Editar pose 3D…")
+        self.save_button.setText("Guardar cena em camada" if multi else "Guardar pose em camada")
         self.old.setVisible(self.legacy)
         self.full.setVisible(not self.legacy)
         self.edit_button.setVisible(not self.legacy)
@@ -460,7 +461,7 @@ class StudyDock(DockWidget):
                     if layers.scene_group(self._doc()) else "Use Mostrar guia para vê-la de novo.")
         elif self.legacy:
             text = "Para montar uma pose de corpo inteiro, clique em Novo estudo."
-        elif self.scene:
+        elif self.scene and len(self.scene["models"]) > 1:
             selected = self.scene["models"][self.scene["active"]]["name"]
             text = "Traços e roupa para " + selected + ". Selecione outro em Editar cena 3D."
         elif not c["parts"] and not (c["top"] or c["bottom"]):

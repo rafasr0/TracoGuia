@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parent
-target = root / "dist" / "TracoGuia-0.8.0.zip"
+target = root / "dist" / "TracoGuia-0.9.0.zip"
 target.parent.mkdir(exist_ok=True)
 with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
     out.write(root / "tracoguia.desktop", "tracoguia.desktop")

@@ -1,16 +1,30 @@
-# Traço Guia 0.8.0
+# Traço Guia 0.9.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.8.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.9.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
-![Editor do Traço Guia com quatro manequins e uma câmera compartilhada](dist/Cena-3D-0.8.png)
+![Quatro manequins em uma mesma cena com alturas e silhuetas diferentes](dist/Tipos-de-corpo-0.9.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.8.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.9.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
+
+## Ajustar o tipo de corpo
+
+Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim, abra **Tipo de corpo** e escolha a base neutra, masculina ou feminina. Cada corpo tem três controles independentes.
+
+| Controle | Efeito |
+| --- | --- |
+| **Altura** | Ajusta o tamanho proporcional de 25% a 200% ao redor do ponto de apoio. A elevação permanece a mesma. |
+| **Gordura** | Altera o volume do abdômen, cintura, quadril e membros. Arraste para a esquerda para afinar. |
+| **Musculatura** | Modifica o volume dos ombros, do tronco, braços e pernas. Arraste para a direita para acentuar os músculos. |
+
+Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde à base escolhida. Experimente **Base masculina**, **Altura 105%**, **Gordura −45** e **Musculatura +96**. Duplique o manequim em **Posição na cena** e mude apenas um controle para comparar as silhuetas. A câmera ajusta o enquadramento ao conjunto. Use o chão ou uma segunda figura como referência de altura.
+
+**Restaurar corpo** volta à base neutra com altura de 100% e preserva a pose, os apoios, a roupa e a posição. O KRA guarda os ajustes de cada figura. Estudos antigos abrem com o corpo neutro original.
 
 ## Montar uma cena
 
@@ -48,8 +62,8 @@ Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe 
 
 ## Desenvolvimento
 
-Com Python 3.12, execute `python -B tests/test_rig3d.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
+Com Python 3.12, execute `python -B tests/test_rig3d.py`, `python -B tests/test_shapes.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

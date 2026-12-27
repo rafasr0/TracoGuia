@@ -55,12 +55,12 @@ def _soft(p, x, z, width, depth, value, alpha, rotation=0):
         p.restore()
 
 
-def _contact(p, rings, level):
+def _contact(p, rings, level, scale):
     # A sola não é plana. Um pé inclinado projeta mais sombra junto ao
     # calcanhar ou aos dedos, de acordo com a distância real de cada parte.
     low = [max(row, key=lambda v: v[1]) for row in rings]
     height = max(0, level - max(v[1] for v in low))
-    strength = max(0, 1 - height / 150) ** 2
+    strength = max(0, 1 - height / (150 * scale)) ** 2
     if not strength:
         return
     a, b = low[0], low[-1]
@@ -68,11 +68,11 @@ def _contact(p, rings, level):
     angle = degrees(atan2(dz, dx))
     blur = height * .3
     _soft(p, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2,
-          hypot(dx, dz) * .78 + 19 + blur, 41 + blur, 48, 61 * strength, angle)
+          hypot(dx, dz) * .78 + 19 * scale + blur, 41 * scale + blur, 48, 61 * strength, angle)
     for x, y, z in low:
-        dark = max(0, 1 - abs(level - y) / 25)
+        dark = max(0, 1 - abs(level - y) / (25 * scale))
         if dark:
-            _soft(p, x, z, 33, 22, 36, 42 * dark, angle)
+            _soft(p, x, z, 33 * scale, 22 * scale, 36, 42 * dark, angle)
 
 
 def _grid(p, plane, fade, radius):
@@ -92,7 +92,7 @@ def _grid(p, plane, fade, radius):
 
 def draw(painter, points, camera, level):
     """Desenha antes da figura, sem deslocar o chão quando ela se move."""
-    draw_common(painter, camera, level, _feet(points))
+    draw_common(painter, camera, level, ((rings, 1.) for rings in _feet(points)))
 
 
 def draw_common(painter, camera, level, feet, radius=_RADIUS):
@@ -100,14 +100,14 @@ def draw_common(painter, camera, level, feet, radius=_RADIUS):
     if plane is None:
         return
     # A grade esmaece perto do horizonte, quando várias linhas coincidem.
-    slope = abs(camera.sb + (level - 420) / camera.distance)
+    slope = abs(camera.sb + (level - 420) * getattr(camera, "factor", 1.) / camera.distance)
     painter.save()
     try:
         _grid(painter, plane, min(1, slope / .12), radius)
         painter.setWorldTransform(plane, True)
         _soft(painter, 300, 0, radius, radius, 119, 39)
-        for foot in feet:
-            _contact(painter, foot, level)
+        for foot, scale in feet:
+            _contact(painter, foot, level, scale)
     finally:
         painter.restore()
 

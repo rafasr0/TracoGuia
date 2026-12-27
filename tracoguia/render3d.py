@@ -160,7 +160,7 @@ def _fill_bodies(painter, solid):
         painter.restore()
 
 
-def _fabric_path(faces, occlusion, owner):
+def _fabric_path(faces, occlusion, owner, scale):
     """O tom transparente da roupa não deve atravessar outro manequim."""
     tint = QPainterPath()
     tint.setFillRule(Qt.WindingFill)
@@ -169,7 +169,7 @@ def _fabric_path(faces, occlusion, owner):
 
     def exposed(v):
         if v not in visible:
-            visible[v] = not occlusion.hidden(*v, 1.1, ignore)
+            visible[v] = not occlusion.hidden(*v, 1.1 * scale, ignore)
         return visible[v]
 
     def polygon(vertices):
@@ -205,17 +205,17 @@ def _fabric_path(faces, occlusion, owner):
     return tint
 
 
-def _outlines(painter, edges, occlusion, owner, clothing, shaded):
+def _outlines(painter, edges, occlusion, owner, clothing, shaded, scale=1.):
     contours, details, fabric = edges
     # Só a própria roupa é transparente para os eixos do corpo, e vice-versa.
     ignore = (-owner,) if owner else ()
     if fabric:
-        tint = _fabric_path(fabric, occlusion, owner)
+        tint = _fabric_path(fabric, occlusion, owner, scale)
         painter.fillPath(tint, QColor(39, 157, 133, 39 if shaded else 23))
     shadow = QColor("#087868" if clothing else "#4f759b")
     accent = QColor("#209988" if clothing else "#7998b5")
-    painter.strokePath(occlusion.path(details, 4, ignore), QPen(accent, 1.55, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-    painter.strokePath(occlusion.path(contours, 1.1, ignore), QPen(shadow, 2.35, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    painter.strokePath(occlusion.path(details, 4 * scale, ignore), QPen(accent, 1.55, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    painter.strokePath(occlusion.path(contours, 1.1 * scale, ignore), QPen(shadow, 2.35, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
 
 
 def _surface(painter, parts, camera, clothing, shaded):
@@ -257,6 +257,8 @@ def draw_scene(painter, models, cameras, shaded=False, wire=False):
     pairs = sorted(zip(models, cameras), key=lambda pair: pair[1].project(pair[0]["points"]["pelvis"])[2])
     for owner, (model, camera) in enumerate(pairs, 1):
         points = model["points"]
+        shape = camera.transform.shape
+        scale = camera.transform.scale * camera.camera.factor
         parts = set(model["parts"])
         if wire or (not shaded and "skeleton" in parts):
             skeletons.append((points, camera))
@@ -264,21 +266,21 @@ def draw_scene(painter, models, cameras, shaded=False, wire=False):
             continue
         # Índices positivos identificam os corpos e negativos suas roupas.
         if shaded or parts - {"skeleton", "floor", "table"}:
-            mesh = body3d.build(points, None if shaded else parts)
+            mesh = body3d.build(points, None if shaded else parts, shape)
             edges = _collect(mesh, camera, False, shaded, occlusion, solid, owner)
-            bodies.append((owner, edges))
+            bodies.append((owner, edges, scale))
         if model["top"] or model["bottom"]:
-            mesh = clothes3d.build(points, model["top"], model["bottom"])
+            mesh = clothes3d.build(points, model["top"], model["bottom"], shape)
             edges = _collect(mesh, camera, True, shaded, occlusion, solid, -owner)
-            clothes.append((-owner, edges))
+            clothes.append((-owner, edges, scale))
 
     _fill_bodies(painter, solid)
-    for owner, edges in bodies:
-        _outlines(painter, edges, occlusion, owner, False, shaded)
+    for owner, edges, scale in bodies:
+        _outlines(painter, edges, occlusion, owner, False, shaded, scale)
     for points, camera in skeletons:
         _scene_skeleton(painter, points, camera)
-    for owner, edges in clothes:
-        _outlines(painter, edges, occlusion, owner, True, shaded)
+    for owner, edges, scale in clothes:
+        _outlines(painter, edges, occlusion, owner, True, shaded, scale)
 
 
 def draw(painter, settings, camera=None, shaded=False):

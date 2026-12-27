@@ -1,7 +1,7 @@
 """Moldes aproximados em torno dos volumes do manequim, antes da projeção."""
 
 from .body3d import (
-    cross, dot, frame, mix, offset, ring, sub, torso_sections, unit,
+    cross, dot, frame, girth, mix, offset, ring, sub, torso_sections, unit,
 )
 
 
@@ -26,7 +26,7 @@ def _down(section):
     return unit(cross(section[2], section[1]))
 
 
-def _limb(points, side, arm, short, coat, right):
+def _limb(points, side, arm, short, coat, right, shape):
     """Transporta a orientação da seção até o punho ou a barra da calça."""
     keys = ('shoulder', 'elbow', 'wrist') if arm else ('hip', 'knee', 'ankle')
     base, bend, end = (points[side + name] for name in keys)
@@ -46,6 +46,14 @@ def _limb(points, side, arm, short, coat, right):
                         (mix(bend, end, .36), last, size - 3, size - 3),
                         (mix(bend, end, .90), last, cuff + 2, cuff + 1),
                         (end, last, cuff, cuff)]
+        cuts = [('upper_arm', t) for t in (-.16, .12, .33)]
+        if short:
+            cuts.append(('upper_arm', .46))
+        else:
+            cuts.extend(('forearm', t) for t in (.04, .26, .9, 1.04))
+            if girth(shape, 'upper_arm', .46) > 0:
+                profile.insert(3, (mix(base, bend, .47), first, size, size + 2))
+                cuts.insert(3, ('upper_arm', .46))
     else:
         profile = [(base, first, 35, 39),
                    (mix(base, bend, .21), first, 39, 42)]
@@ -57,10 +65,19 @@ def _limb(points, side, arm, short, coat, right):
                         (mix(bend, end, .35), last, 26, 27),
                         (mix(bend, end, .8), last, 21, 21),
                         (end, last, 20, 20)]
+        cuts = [('thigh', t) for t in (.02, .22, .54 if short else .64)]
+        if not short:
+            cuts.extend(('shin', t) for t in (.02, .27, .8, 1.04))
+        if shape[2] > 0:
+            profile.insert(2, (mix(base, bend, .38), first, 40, 43))
+            cuts.insert(2, ('thigh', .38))
     rows = []
-    for center, direction, rx, rz in profile:
+    for (center, direction, rx, rz), (part, t) in zip(profile, cuts):
+        delta = girth(shape, part, t) if any(shape) else 0
+        if part == 'shin' and t == .27:
+            delta += max(0, shape[2]) * .04
         right, _, front = frame(direction, right)
-        rows.append(ring(center, right, front, rx, rz))
+        rows.append(ring(center, right, front, rx + delta, rz + delta))
     lines = [_loop(rows[-1]), _loop(_between(rows[-1], rows[-2], .29))]
     if not arm:
         index = 8 if side == 'l_' else 0
@@ -72,17 +89,17 @@ def _strap(sections, rim, side, width):
     """Faixa estreita sobre o ombro, da frente até as costas."""
     left = side == 'l_'
     start, finish = (6, 10) if left else (2, 14)
-    center, right, front, rx, _ = sections[1]
+    center, right, front, rx, depth = sections[1]
     peak = offset(center, right, rx * (-.76 if left else .76))
     down = _down(sections[1])
     front_tip = offset(rim[start], down, 4)
     back_tip = offset(rim[finish], down, 4)
     centers = [front_tip,
-               offset(offset(peak, front, 29), down, 10),
-               offset(offset(peak, front, 19), down, 0),
+               offset(offset(peak, front, depth-2), down, 10),
+               offset(offset(peak, front, depth*19/31), down, 0),
                offset(peak, down, -3),
-               offset(offset(peak, front, -19), down, 0),
-               offset(offset(peak, front, -29), down, 10),
+               offset(offset(peak, front, -depth*19/31), down, 0),
+               offset(offset(peak, front, 2-depth), down, 10),
                back_tip]
     rows = []
     for i, point in enumerate(centers):
@@ -92,7 +109,7 @@ def _strap(sections, rim, side, width):
     return _piece(side + 'strap', rows, [[row[k] for row in rows] for k in (0, 8)])
 
 
-def _top(points, sections, top, bottom):
+def _top(points, sections, top, bottom, shape):
     straps = top in (1, 5, 6)
     coat = top == 4
     parts = []
@@ -141,7 +158,7 @@ def _top(points, sections, top, bottom):
             lines.append(_loop(collar))
         lines.append(_loop(rows[0]))
         for side in ('l_', 'r_'):
-            parts.append(_limb(points, side, True, top == 2, coat, sections[2][1]))
+            parts.append(_limb(points, side, True, top == 2, coat, sections[2][1], shape))
     if top not in (4, 5, 6) and bottom == 0:
         rows.append(_cover(sections[6], 5 if straps else 10))
     if top != 5:
@@ -151,7 +168,7 @@ def _top(points, sections, top, bottom):
     return [_piece('shirt', rows, lines), *parts]
 
 
-def _skirt(points, sections, long, dress):
+def _skirt(points, sections, long, dress, shape):
     start = _cover(sections[5], 4)
     hip = _cover(sections[7], 10)
     rows = [start, _cover(sections[6], 7), hip]
@@ -172,6 +189,10 @@ def _skirt(points, sections, long, dress):
         right, _, front = frame(mix(down, axis, .48), right)
         rx = max(sections[7][3] + 15, abs(dot(spread, right)) / 2 + ease)
         rz = max(65, abs(dot(spread, front)) / 2 + ease)
+        if any(shape):
+            room = max(0, girth(shape, 'thigh' if a == 'hip' else 'shin', t))
+            rx = max(rx, abs(dot(spread, right)) / 2 + ease + room)
+            rz = max(rz, sections[7][4] + 10, abs(dot(spread, front)) / 2 + ease + room)
         rows.append(ring(center, right, front, rx, rz))
         previous = center
     lines += [_loop(rows[-1]), _loop(_between(rows[-1], rows[-2], .07))]
@@ -180,29 +201,29 @@ def _skirt(points, sections, long, dress):
     return _piece('dress' if dress else 'skirt', rows, lines)
 
 
-def _pants(points, sections, long):
+def _pants(points, sections, long, shape):
     rows = [_cover(section, 5) for section in sections[5:10]]
     lines = [_loop(rows[0]), _loop(_between(rows[0], rows[1], .38)),
              [row[4] for row in rows]]
     for step in (-1, 1):
         lines.append([rows[1][4 + step], rows[2][4 + 2 * step], rows[2][4 + 3 * step]])
     hip = _piece('pants', rows, lines)
-    legs = [_limb(points, side, False, not long, False, sections[7][1])
+    legs = [_limb(points, side, False, not long, False, sections[7][1], shape)
             for side in ('l_', 'r_')]
     return [hip, *legs]
 
 
-def build(points, top, bottom):
+def build(points, top, bottom, shape=(0, 0, 0)):
     """Usa os mesmos índices do seletor de roupas das guias 2D."""
     if not top and not bottom:
         return []
-    sections = torso_sections(points)
-    parts = _top(points, sections, top, bottom) if top else []
+    sections = torso_sections(points, shape)
+    parts = _top(points, sections, top, bottom, shape) if top else []
     if top == 6:
-        parts.append(_skirt(points, sections, False, True))
+        parts.append(_skirt(points, sections, False, True, shape))
     elif top != 5:
         if bottom in (1, 2):
-            parts.extend(_pants(points, sections, bottom == 2))
+            parts.extend(_pants(points, sections, bottom == 2, shape))
         elif bottom in (3, 4):
-            parts.append(_skirt(points, sections, bottom == 4, False))
+            parts.append(_skirt(points, sections, bottom == 4, False, shape))
     return parts

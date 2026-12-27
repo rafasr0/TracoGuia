@@ -67,7 +67,7 @@ def valid(c):
 
 def dimensions(config):
     if "scene" in config:
-        return scene3d.WIDTH, rig.HEIGHT
+        return scene3d.width(config["scene"]["models"]), rig.HEIGHT
     return (pose.WIDTH, pose.HEIGHT) if "angle" in config else (rig.WIDTH, rig.HEIGHT)
 
 

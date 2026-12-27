@@ -11,6 +11,95 @@ from tracoguia.editor import PoseEditor
 from tracoguia.panel import StudyDock
 
 
+def _scales(models):
+    return [m.get("scale", 100) for m in models]
+
+
+def _normalized(value):
+    """Uma cena da versão anterior pode omitir o tamanho padrão."""
+    if isinstance(value, list):
+        return [_normalized(item) for item in value]
+    if isinstance(value, dict):
+        result = {k: _normalized(v) for k, v in value.items()}
+        if "points" in value and "name" in value:
+            result.setdefault("scale", 100)
+        return result
+    return value
+
+
+def _test_sizes(shot, log):
+    dialog = PoseEditor(guides.default())
+    dialog.resize(1140, 840)
+    b = dialog.board
+    slider = dialog.positions["scale"][0]
+    assert (slider.minimum(), slider.maximum(), slider.value()) == (25, 200, 100)
+    dialog.add_btn.click()
+    assert b.index == 1 and _scales(b.members()) == [100, 100]
+    first = deepcopy(b.members()[0])
+    slider.setSliderDown(True)
+    for value in (25, 200, 125):
+        slider.setValue(value)
+        assert _scales(b.members()) == [100, value] and guides.valid(b.config())
+        assert _normalized(b.members()[0]) == _normalized(first)
+    slider.setSliderDown(False)
+    # Mesmo com muitos eventos intermediários, o arraste é uma única ação.
+    dialog.undo()
+    assert b.index == 1 and slider.value() == 100 and _scales(b.members()) == [100, 100]
+    dialog.redo()
+    assert slider.value() == 125 and _scales(b.members()) == [100, 125]
+    dialog.duplicate_btn.click()
+    assert b.index == 2 and slider.value() == 125 and _scales(b.members()) == [100, 125, 125]
+    slider.setValue(60)
+    # Na captura as três figuras estão lado a lado, à mesma distância da câmera.
+    for i, x in ((2, -365), (1, 365)):
+        dialog.switch_model(i)
+        dialog.positions["x"][0].setValue(x)
+        dialog.positions["z"][0].setValue(0)
+    dialog.switch_model(0)
+    assert slider.value() == 100
+    slider.setValue(90)
+    models = b.members()
+    assert _scales(models) == [90, 125, 60]
+    assert all(m["points"] == first["points"] for m in models)
+    assert all(m["z"] == 0 and m["turn"] == 0 for m in models)
+    # Mesma pose em profundidade zero. Ombro e tornozelo ficam no mesmo plano.
+    view = scene3d.View(models, 0, 0)
+    heights = []
+    for i, (m, local) in enumerate(zip(models, view.views)):
+        factor = m["scale"] / 100
+        p = m["points"]
+        shoulder, ankle = p["l_shoulder"], p["l_ankle"]
+        distance = dist(local.transform.world(shoulder), local.transform.world(ankle))
+        assert abs(distance - dist(shoulder, ankle) * factor) < 1e-5
+        heights.append(dist(local.project(shoulder)[:2], local.project(ankle)[:2]) / factor)
+        for foot in floor3d._feet(p):
+            sole = max(local.transform.world(v)[1] for row in foot for v in row)
+            assert abs(sole - scene3d.FLOOR) < 1e-5
+        dialog.switch_model(i)
+        assert b.index == i and slider.value() == m["scale"]
+        for pt in p.values():
+            assert dist(pt, local.unproject(*local.project(pt))) < 1e-6
+        assert b.body_at(b.dot("chest")) == i
+    assert max(heights) - min(heights) < 1e-5
+    # Mede a tinta efetiva da guia em três faixas, uma por figura.
+    image = layers.render(960, 840, b.config())
+    alpha = image.constBits().asstring(image.byteCount())[3::4]
+    centers = [round(480 + .97 * (v.project(m["points"]["pelvis"])[0] - 300))
+               for m, v in zip(models, view.views)]
+    spans = []
+    for center in centers:
+        ys = [y for y in range(840) if any(alpha[y*960+center-96:y*960+center+96])]
+        assert ys
+        spans.append(ys[-1] - ys[0])
+    assert spans[2] < spans[0] < spans[1], spans
+    dialog.switch_model(1)
+    if not dialog.physique.isChecked():
+        dialog.physique.click()
+    shot(dialog, "tamanhos")
+    dialog.reject()
+    log("PASS tamanhos individuais, histórico do slider, cópia, projeção, solas e altura na guia")
+
+
 def test(app, shot, log, data):
     models = runpy.run_path("tests/conjunto.py")["example"]()
     for model in models:
@@ -19,7 +108,8 @@ def test(app, shot, log, data):
     assert guides.valid(cfg)
     for key, bad in (("active", -1), ("active", 4), ("models", [])):
         assert not guides.valid(dict(cfg, scene=dict(cfg["scene"], **{key:bad})))
-    for key, bad in (("x", float("nan")), ("z", 8000), ("points", {}), ("scene", {})):
+    for key, bad in (("x", float("nan")), ("z", 8000), ("points", {}), ("scene", {}),
+                     ("scale", 24), ("scale", 201), ("scale", 79.5), ("scale", "85")):
         malformed = deepcopy(cfg)
         malformed["scene"]["models"][1][key] = bad
         assert not guides.valid(malformed)
@@ -27,6 +117,7 @@ def test(app, shot, log, data):
     multi = PoseEditor(cfg)
     multi.resize(1060, 800)
     board = multi.board
+    assert multi.positions["scale"][0].value() == 100
     shot(multi, "quatro-3d")
     multi.arrange.click()
     shot(multi, "quatro-posicao")
@@ -34,7 +125,7 @@ def test(app, shot, log, data):
     for i in range(4):
         multi.switch_model(i)
         assert board.index == i and board.points == models[i]["points"]
-        assert board.config()["scene"]["models"] == models
+        assert _normalized(board.config()["scene"]["models"]) == _normalized(models)
     for yaw in (-180, -95, -35, 0, 60, 130, 180):
         for pitch in (-85, -42, 0, 24, 85):
             view = scene3d.View(models, yaw, pitch)
@@ -54,9 +145,10 @@ def test(app, shot, log, data):
     multi.wire.click()
     shot(multi, "quatro-estrutura")
     multi.wire.click()
-    assert board.members() == models
+    assert _normalized(board.members()) == _normalized(models)
     multi.reject()
     log("PASS 4 corpos, 35 vistas, projeção inversa no referencial de cada corpo, chão e câmera comuns")
+    _test_sizes(shot, log)
 
     dialog = PoseEditor(guides.default())
     dialog.resize(920, 780)
@@ -149,7 +241,7 @@ def test(app, shot, log, data):
     panel._doc = lambda: doc
     panel._first_study = False
     panel._sync()
-    assert panel._values()[0] == state["config"]
+    assert _normalized(panel._values()[0]) == _normalized(state["config"])
     ink = next(node for node in doc.rootNode().childNodes() if node.name() == layers.INK)
     assert ink.setPixelData(b"\x01\x22\x44\xff"*64, 15, 25, 64, 1)
     drawing, old = data(doc, ink), data(doc, guide)
@@ -164,7 +256,7 @@ def test(app, shot, log, data):
             d.reject()
     QTimer.singleShot(80, lambda: choose(False))
     panel.edit_pose()
-    assert panel._values()[0] == state["config"]
+    assert _normalized(panel._values()[0]) == _normalized(state["config"])
     QTimer.singleShot(80, lambda: choose(True))
     panel.edit_pose()
     doc.waitForDone()
@@ -176,6 +268,21 @@ def test(app, shot, log, data):
     assert [m["top"] for m in changed] == [0,0,2,0] and data(doc, guide) != old
     assert data(doc, ink) == drawing
     log("PASS aplicar, cancelar, seleção sem alterar pixels, roupa independente e tinta intacta")
+
+    def resize_models():
+        d = next(d for d in panel.findChildren(PoseEditor) if d.isVisible())
+        for index, size in ((1, 70), (2, 115)):
+            d.switch_model(index)
+            d.positions["scale"][0].setValue(size)
+        d.apply_btn.click()
+
+    dressed = data(doc, guide)
+    QTimer.singleShot(80, resize_models)
+    panel.edit_pose()
+    doc.waitForDone()
+    changed = layers.lookup(doc)[1]["config"]["scene"]["models"]
+    assert _scales(changed) == [100, 70, 115, 100]
+    assert data(doc, guide) != dressed and data(doc, ink) == drawing
     file = str(Path("local/validar-multi.kra").resolve())
     doc.setBatchmode(True)
     assert doc.saveAs(file)
@@ -185,9 +292,12 @@ def test(app, shot, log, data):
     doc = app.openDocument(file)
     doc.waitForDone()
     c = layers.lookup(doc)[1]["config"]
-    assert c["scene"]["models"] == changed and c["scene"]["active"] == 2
+    assert _normalized(c["scene"]["models"]) == _normalized(changed) and c["scene"]["active"] == 2
     again = PoseEditor(c)
-    again.switch_model(1)
+    assert again.positions["scale"][0].value() == 115
+    for i, size in enumerate((100, 70, 115, 100)):
+        again.switch_model(i)
+        assert again.positions["scale"][0].value() == size
     assert again.board.members()[2]["top"] == 2
     again.reject()
     doc.setModified(False)

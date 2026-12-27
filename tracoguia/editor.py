@@ -103,7 +103,11 @@ class Board(QWidget):
         self.update()
 
     def change_position(self, **fields):
-        self.models[self.index] = dict(self.models[self.index], **fields)
+        model = dict(self.models[self.index], **fields)
+        for key, (_, _, default) in scene3d.TRAITS.items():
+            if model.get(key) == default:
+                model.pop(key)
+        self.models[self.index] = model
         self.frame = None
         self.positioned.emit()
         self.update()
@@ -130,7 +134,8 @@ class Board(QWidget):
                 u = max(0, min(1, ((pos[0]-ax)*dx + (pos[1]-ay)*dy) / max(.001, dx*dx + dy*dy)))
                 d2 = (pos[0]-ax-u*dx)**2 + (pos[1]-ay-u*dy)**2
                 depth = az + u * (bz-az)
-                width = radius * cam.scale * cam.factor * cam.distance / max(25, cam.distance - depth)
+                width = (radius * view.transform.scale * cam.scale * cam.factor
+                         * cam.distance / max(25, cam.distance - depth))
                 if d2 < max(7/k, width)**2:
                     hits.append((depth, -d2, i))
         return max(hits)[2] if hits else None
@@ -139,7 +144,7 @@ class Board(QWidget):
         return QSize(500, 690)
 
     def transform(self):
-        width = scene3d.WIDTH if scene3d.needs_scene(self.models) else rig.WIDTH
+        width = scene3d.width(self.models)
         k = min((self.width() - 28) / width, (self.height() - 28) / rig.HEIGHT)
         return k, (self.width() - rig.WIDTH * k) / 2, (self.height() - rig.HEIGHT * k) / 2
 
@@ -393,15 +398,18 @@ class PoseEditor(QDialog):
             options.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             return options
 
-        def control(layout, limit, labeltext):
+        def control(layout, limit, labeltext, align=None):
             bar = QSlider(Qt.Horizontal)
             bar.setRange(-limit, limit)
             bar.setAccessibleName(labeltext)
             line = QHBoxLayout()
-            line.addWidget(QLabel(labeltext))
+            caption = QLabel(labeltext)
+            if align:
+                caption.setMinimumWidth(caption.fontMetrics().horizontalAdvance(align))
+            line.addWidget(caption)
             line.addWidget(bar, 1)
             value = QLabel()
-            value.setMinimumWidth(39)
+            value.setMinimumWidth(max(39, value.fontMetrics().horizontalAdvance("200%")))
             line.addWidget(value)
             layout.addLayout(line)
             return bar, value
@@ -446,14 +454,32 @@ class PoseEditor(QDialog):
         side.addWidget(self.help)
 
         group = []
-        self.arrange = Section(side, "Posição na cena", group)
         self.positions, self.position_start = {}, None
-        for field, title in (("x", "Lado"), ("z", "Distância"), ("y", "Elevação"), ("turn", "Girar corpo")):
-            bar, number = control(self.arrange.box, scene3d.LIMITS[field][1], title)
+
+        def slider(section, field, title, limits):
+            align = "Musculatura" if section is self.physique else "Girar corpo"
+            bar, number = control(section.box, limits[1], title, align)
+            bar.setMinimum(limits[0])
             bar.sliderPressed.connect(self.start_position)
             bar.valueChanged.connect(lambda value, key=field: self.move_position(key, value))
             bar.sliderReleased.connect(self.finish_position)
             self.positions[field] = bar, number
+        self.physique = Section(side, "Tipo de corpo", group)
+        self.base_box = menu("Base do corpo")
+        self.base_box.addItems(["Base neutra", "Base masculina", "Base feminina"])
+        self.base_box.currentIndexChanged.connect(lambda value: self.move_position("base", value))
+        self.physique.box.addWidget(self.base_box)
+        for field, title in (("scale", "Altura"), ("fat", "Gordura"), ("muscle", "Musculatura")):
+            slider(self.physique, field, title, scene3d.TRAITS[field])
+        self.positions["scale"][0].setToolTip("Tamanho proporcional, de 25% a 200%. O apoio fica na mesma altura.")
+        self.positions["fat"][0].setToolTip("À esquerda, mais magro. À direita, mais volume no abdômen e nos membros.")
+        self.positions["muscle"][0].setToolTip("À direita, aumente a musculatura do tronco, braços e pernas.")
+        self.reset_body = action("Restaurar corpo", self.reset_physique)
+        self.reset_body.setToolTip("Voltar à base neutra e à altura de 100%, mantendo a pose e a posição.")
+        self.physique.box.addWidget(self.reset_body)
+        self.arrange = Section(side, "Posição na cena", group)
+        for field, title in (("x", "Lado"), ("z", "Distância"), ("y", "Elevação"), ("turn", "Girar corpo")):
+            slider(self.arrange, field, title, scene3d.LIMITS[field])
         self.positions["z"][0].setToolTip("Valores positivos trazem o corpo para a frente da cena.")
         self.positions["y"][0].setToolTip("Zero mantém os pés na altura do chão.")
         self.board.positioned.connect(self.sync_position)
@@ -574,7 +600,7 @@ class PoseEditor(QDialog):
         screen = parent.screen() if parent else QApplication.primaryScreen()
         size = screen.availableGeometry().size()
         self.sync_models()
-        preferred = 1180 if "scene" in config else 825
+        preferred = 1180 if scene3d.width(self.board.models) == scene3d.WIDTH else 825
         self.resize(min(preferred, int(size.width() * .85)), min(850, int(size.height() * .88)))
         self.board.setFocus()
 
@@ -624,7 +650,7 @@ class PoseEditor(QDialog):
         while "Manequim %d" % number in names:
             number += 1
         fresh["name"] = "Manequim %d" % number
-        fresh["x"], fresh["z"] = scene3d.place_new(models, b.yaw)
+        fresh["x"], fresh["z"] = scene3d.place_new(models, b.yaw, fresh.get("scale", 100))
         models.append(fresh)
         b.load_members(models, len(models)-1)
         b.frame = None
@@ -647,11 +673,24 @@ class PoseEditor(QDialog):
 
     def sync_position(self):
         m = self.board.models[self.board.index]
+        self.base_box.blockSignals(True)
+        self.base_box.setCurrentIndex(m.get("base", 0))
+        self.base_box.blockSignals(False)
         for key, (bar, label) in self.positions.items():
+            value = round(m.get(key, 100 if key == "scale" else 0))
             bar.blockSignals(True)
-            bar.setValue(round(m[key]))
+            bar.setValue(value)
             bar.blockSignals(False)
-            label.setText(str(round(m[key])) + ("°" if key == "turn" else ""))
+            suffix = {"scale": "%", "turn": "°"}.get(key, "")
+            label.setText(("%+d" % value if value and key in ("fat", "muscle") else str(value)) + suffix)
+        base = self.base_box.currentText().replace("Base ", "").capitalize()
+        self.physique.summary("%s · %d%%" % (base, m.get("scale", 100)))
+        self.reset_body.setEnabled(any(m.get(k, d) != d for k, (_, _, d) in scene3d.TRAITS.items()))
+
+    def reset_physique(self):
+        self.finish_gesture()
+        self.record(self.board.points)
+        self.board.change_position(**{k: d for k, (_, _, d) in scene3d.TRAITS.items()})
 
     def start_position(self):
         self.position_start = self.snapshot(self.board.points)

@@ -6,10 +6,10 @@ from . import body3d, clothes3d
 
 
 @lru_cache(maxsize=16)
-def _extent(items):
+def _extent(items, shape=(0, 0, 0)):
     # O enquadramento não muda ao alternar roupa ou partes visíveis.
     p = dict(items)
-    mesh = body3d.build(p) + clothes3d.build(p, 4, 4)
+    mesh = body3d.build(p, shape=shape) + clothes3d.build(p, 4, 4, shape)
     return tuple(v for part in mesh for ring in part["rings"] for v in ring) + tuple(p.values())
 
 

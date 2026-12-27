@@ -4,7 +4,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
-filename = {"--3d": "Cena 3D.kra", "--cena": "Cena em quatro figuras.kra", "--mesa": "Apoio na mesa.kra", "--agachamento": "Agachamento.kra"}.get(
+filename = {"--corpos": "Tipos de corpo.kra", "--3d": "Cena 3D.kra", "--cena": "Cena em quatro figuras.kra",
+            "--mesa": "Apoio na mesa.kra", "--agachamento": "Agachamento.kra"}.get(
     sys.argv[1] if len(sys.argv) > 1 else "", "Pose 3D.kra")
 with ZipFile(root / "local" / filename) as src, ZipFile(root / "dist" / filename, "x") as dst:
     for item in src.infolist():

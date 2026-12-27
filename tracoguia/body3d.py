@@ -74,7 +74,31 @@ def _across(points, joint, along):
     return frame(down, right)
 
 
-def torso_sections(points):
+def _gain(shape, male, female, lean, full, light, strong):
+    """Variações dos raios em unidades do manequim. Cada controle tem dois extremos."""
+    base, fat, muscle = shape
+    return ((0, male, female)[base]
+            + (fat * (full if fat >= 0 else lean) + muscle * (strong if muscle >= 0 else light)) / 100)
+
+
+# Uma linha por seção, na ordem da gola à base da bacia. Os dois vetores
+# controlam largura e profundidade independentemente. O abdômen cresce mais
+# para a frente e o quadril ganha volume também nas costas.
+_TORSO = (
+    ((3, -2, 2, 5, 2, 6), (2, -1, 2, 5, 1, 5)),
+    ((7, -5, 3, 8, 4, 11), (4, -2, 3, 10, 3, 9)),
+    ((8, -6, 3, 11, 4, 14), (5, -2, 4, 15, 4, 12)),
+    ((10, -4, 7, 24, 6, 20), (3, 5, 7, 21, 4, 13)),
+    ((6, -7, 8, 31, 4, 12), (3, -1, 7, 27, 3, 8)),
+    ((6, -7, 7, 50, 3, 8), (4, -3, 6, 45, 3, 5)),
+    ((0, 6, 9, 33, 3, 7), (2, 2, 7, 33, 3, 5)),
+    ((-4, 10, 6, 18, 3, 8), (-2, 6, 6, 21, 3, 8)),
+    ((-3, 10, 5, 21, 3, 6), (-1, 6, 6, 17, 3, 7)),
+    ((0, 2, 2, 6, 1, 3), (0, 2, 2, 7, 1, 3)),
+)
+
+
+def torso_sections(points, shape=(0, 0, 0)):
     """Seções compartilhadas com a roupa, da base do pescoço até a bacia."""
     neck, chest, waist, pelvis = (points[k] for k in ("neck", "chest", "waist", "pelvis"))
     sx, sy, sz = _across(points, "shoulder", sub(chest, neck))
@@ -86,7 +110,7 @@ def torso_sections(points):
     h = max(.7, min(1.16, length(sub(points["r_hip"], points["l_hip"])) / 104))
     collar = mix(offset(shoulder, sy, -31), neck, .34)
     base = mix(pelvis, hips, .7)
-    return [
+    sections = [
         (collar, sx, sz, 24, 21),
         (offset(shoulder, sy, -17), sx, sz, 65 * s, 31),
         (offset(shoulder, sy, 4), sx, sz, 85 * s, 41),
@@ -98,6 +122,23 @@ def torso_sections(points):
         (offset(offset(base, hy, 28), hz, -6), hx, hz, 62 * h, 42),
         (offset(base, hy, 42), hx, hz, 24 * h, 27),
     ]
+    if any(shape):
+        depth_shift = (0, 0, 0, _gain(shape, 0, 4, 1, 4, 0, 3),
+                       _gain(shape, 0, 1, 1, 8, 0, 1),
+                       _gain(shape, 0, 0, 2, 15, 0, 0),
+                       _gain(shape, 0, -1, 1, 8, 0, 0),
+                       _gain(shape, 0, -3, -1, -3, -1, -3),
+                       _gain(shape, 0, -3, -1, -4, -1, -3), 0)
+        scales = (1, s, s, s, s, .5 * (s + h), h, h, h, h)
+        for i, (side, depth) in enumerate(_TORSO):
+            origin, right, front, rx, rz = sections[i]
+            origin = offset(origin, front, depth_shift[i])
+            rx += scales[i] * _gain(shape, *side)
+            if i == 2:
+                # A escápula precisa alcançar a articulação nos perfis mais finos.
+                rx = max(rx, 80 * s)
+            sections[i] = (origin, right, front, rx, rz + _gain(shape, *depth))
+    return sections
 
 
 def _piece(name, rings, hoops=(), axes=()):
@@ -123,13 +164,13 @@ def _head(points, sections):
 
 
 def _neck(points, sections):
-    base, right, front, _, _ = sections[0]
+    base, right, front, rx, rz = sections[0]
     top = mix(points["head"], points["neck"], .44)
     end = mix(base, sections[2][0], .35)
     x, _, z = frame(sub(end, top), right)
     return _piece("neck", [
-        ring(top, x, z, 16, 17),
-        ring(end, right, front, 19, 20),
+        ring(top, x, z, 16 + .6*(rx - 24), 17 + .6*(rz - 21)),
+        ring(end, right, front, rx - 5, rz - 1),
     ])
 
 
@@ -144,15 +185,70 @@ _SHIN = ((-.09, 13, 14), (.02, 20, 22), (.27, 21, 23),
          (.69, 14, 14), (1.04, 12, 13))
 
 
-def _limb(name, a, b, front, profile):
+# Variação transversal de cada volume ao longo do osso. As roupas consultam
+# a mesma curva entre articulações. O punho e o tornozelo permanecem fixos.
+_GIRTH = {
+    'upper_arm': ((-.16, (1, -1, 1, 4, 1, 5)),
+                  (-.07, (3, -1, 2, 7, 2, 10)),
+                  (.12, (4, -3, 3, 10, 3, 14)),
+                  (.46, (3, -2, 4, 11, 4, 15)),
+                  (1.06, (1, -1, 1, 4, 1, 3))),
+    'forearm': ((-.1, (1, 0, 1, 3, 1, 3)),
+                (.04, (1, -1, 2, 5, 1, 4)),
+                (.26, (2, -1, 2, 7, 3, 10)),
+                (1.04, (0, 0, 0, 0, 0, 0))),
+    'thigh': ((-.13, (0, 3, 2, 8, 2, 5)),
+              (.02, (-1, 6, 5, 16, 3, 8)),
+              (.22, (0, 6, 6, 16, 5, 13)),
+              (.64, (1, 3, 4, 12, 4, 10)),
+              (1.05, (1, 0, 2, 4, 1, 3))),
+    'shin': ((-.09, (0, 0, 1, 3, 1, 2)),
+             (.02, (1, 0, 2, 5, 1, 3)),
+             (.27, (2, 1, 4, 9, 3, 10)),
+             (.69, (1, 0, 2, 4, 1, 4)),
+             (1.04, (0, 0, 0, 0, 0, 0))),
+}
+
+
+def girth(shape, part, t):
+    curve = _GIRTH[part]
+    a, start = curve[0]
+    if t <= a:
+        return _gain(shape, *start)
+    for b, end in curve[1:]:
+        if t <= b:
+            return (_gain(shape, *start) * (b-t) + _gain(shape, *end) * (t-a)) / (b-a)
+        a, start = b, end
+    return _gain(shape, *start)
+
+
+def _limb(name, a, b, front, profile, shape):
     right, down, facing = frame(sub(b, a), cross(sub(b, a), front))
     span = max(1.0, length(sub(b, a)))
     rings = []
+    part = name[2:]
     for t, width, depth in profile:
         center = offset(a, down, span * t)
         if profile is _SHIN and t == .27:
             center = offset(center, facing, -5)
+        if any(shape):
+            delta = girth(shape, part, t)
+            width += delta
+            depth += delta
         rings.append(ring(center, right, facing, width, depth))
+    # A massa muscular se concentra no ventre do músculo, não na articulação.
+    # Interpolar os anéis vizinhos evita qualquer salto ao sair de zero.
+    if shape[2] > 0:
+        i, amount, bias = {
+            'upper_arm': (4, 4., 2.5), 'forearm': (3, 2., -.5),
+            'thigh': (3, 3., 1.5), 'shin': (3, 2., -1.5),
+        }[part]
+        factor = shape[2] / 100
+        volume = []
+        for (u, v), start, end in zip(_CIRCLE, rings[i-1], rings[i]):
+            mid = offset(mix(start, end, .36), right, amount * factor * u)
+            volume.append(offset(mid, facing, (amount * v + bias) * factor))
+        rings.insert(i, volume)
     return _piece(name, rings, (2,))
 
 
@@ -199,9 +295,9 @@ def table_bounds(table, floor):
                 yield table_point(table, u, v, y)
 
 
-def build(points, parts=None):
+def build(points, parts=None, shape=(0, 0, 0)):
     """Monta exclusivamente os volumes visíveis, sem projetá-los na câmera."""
-    sections = torso_sections(points)
+    sections = torso_sections(points, shape)
     pieces = []
     if parts is None or "head" in parts:
         pieces.append(_head(points, sections))
@@ -213,13 +309,13 @@ def build(points, parts=None):
         if parts is None or prefix + "arm" in parts:
             a, b, c, tip = (points[prefix + k] for k in ("shoulder", "elbow", "wrist", "hand"))
             front = sections[2][2]
-            pieces.extend((_limb(prefix + "upper_arm", a, b, front, _UPPER),
-                           _limb(prefix + "forearm", b, c, front, _FORE),
+            pieces.extend((_limb(prefix + "upper_arm", a, b, front, _UPPER, shape),
+                           _limb(prefix + "forearm", b, c, front, _FORE, shape),
                            _hand(prefix, c, tip)))
         if parts is None or prefix + "leg" in parts:
             a, b, c, tip = (points[prefix + k] for k in ("hip", "knee", "ankle", "foot"))
             front = sections[7][2]
-            pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH),
-                           _limb(prefix + "shin", b, c, front, _SHIN),
+            pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH, shape),
+                           _limb(prefix + "shin", b, c, front, _SHIN, shape),
                            _foot(prefix, c, tip)))
     return pieces
