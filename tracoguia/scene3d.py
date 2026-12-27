@@ -22,6 +22,8 @@ def model(config, index=0):
     for field in LIMITS:
         data[field] = config.get(field, 0)
     data.update({key: config[key] for key in TRAITS if key in config})
+    if config.get("pins"):
+        data["pins"] = list(config["pins"])
     if config.get("proportions"):
         data["proportions"] = dict(config["proportions"])
     if "floor_level" not in data:
@@ -41,6 +43,11 @@ def valid(scene, check):
         if not isinstance(item.get("name"), str) or not 1 <= len(item["name"]) <= 60:
             return False
         if "floor_level" not in item or not check(dict(item, yaw=0, pitch=0)):
+            return False
+        pins = item.get("pins", [])
+        if (not isinstance(pins, list) or len(pins) > len(item["points"])
+                or any(not isinstance(k, str) or k not in item["points"] for k in pins)
+                or len(pins) != len(set(pins))):
             return False
         measures = item.get("proportions", {})
         if not isinstance(measures, dict):
@@ -93,7 +100,8 @@ def pack(models, active, yaw, pitch, show_floor=True, frame=None):
         data["show_floor"] = False
     if frame is not None:
         data["frame"] = frame
-    if needs_scene(models):
+    # Nome e travas também persistem no estudo individual. Não mudam a projeção.
+    if needs_scene(models) or models[0].get("pins") or models[0]["name"] != "Manequim 1":
         data["scene"] = dict(models=models, active=active)
     return data
 

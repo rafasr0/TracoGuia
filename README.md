@@ -1,16 +1,35 @@
-# Traço Guia 0.10.0
+# Traço Guia 0.11.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.10.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.11.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
-![Três manequins com proporções diferentes no editor 3D](dist/Proporcoes-0.10.png)
+![Pulso movimentado em torno de um cotovelo fixo no editor 3D](dist/Cotovelo-0.11.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.10.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.11.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
+
+## Reutilizar um personagem em outros desenhos
+
+1. Em **Guias → Editar pose 3D** ou **Editar cena 3D**, selecione um manequim e abra **Meus manequins**.
+2. Digite um nome e clique em **Salvar cópia**. A biblioteca guarda o tipo de corpo, as medidas, a roupa e a pose. O salvamento é imediato e independe do botão **Aplicar** do editor. Para guardar outra versão, dê um novo nome.
+3. No próximo desenho, abra **Meus manequins**, selecione o nome e confira a prévia. O personagem começa em pé. Marque **Usar pose salva** para recuperar a pose original.
+4. **Adicionar à cena** cria uma cópia independente. **Substituir atual** troca o manequim selecionado e conserva sua posição e rotação. Você pode desfazer a mudança no editor. A cópia entra com o corpo inteiro visível, sem mesa nem travas de articulações da cena anterior.
+
+![Biblioteca de manequins salvos](dist/Biblioteca-0.11.png)
+
+A biblioteca é local. Cada manequim fica em um arquivo JSON na pasta `tracoguia/manequins` dos dados do Krita. Passe o cursor sobre a mensagem abaixo do nome para ver o caminho completo. Faça uma cópia dessa pasta para levar os personagens para outro computador. **Excluir da biblioteca** pede confirmação e mantém as cópias já usadas nos desenhos.
+
+## Fixar articulações
+
+Para mover a mão sem deslocar o cotovelo, selecione o **cotovelo** no desenho ou na lista, marque **Fixar ponto** e arraste o **pulso** do mesmo lado. No modo **Articulado**, o antebraço gira em arco. Arraste a ponta da mão para girar só a palma. Experimente também fixar o joelho e arrastar o tornozelo.
+
+Cada quadrado roxo indica um ponto fixo. Para soltar um, selecione-o e desmarque **Fixar ponto**. Para liberar todos os pontos do manequim selecionado, abra **Apoios → Soltar pontos fixos**. Os apoios de pés e mãos têm controles separados.
+
+Pode haver várias travas por manequim. Uma combinação incompatível limita o gesto ou impede a troca de pose. As travas mantêm o ponto em relação ao manequim durante a articulação. Mover, girar ou redimensionar o corpo inteiro leva as travas junto. Salve o desenho em KRA para mantê-las. As marcas roxas só aparecem no editor.
 
 ## Ajustar proporções
 
@@ -78,8 +97,8 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 
 ## Desenvolvimento
 
-Com Python 3.12, execute `python -B tests/test_rig3d.py`, `python -B tests/test_shapes.py`, `python -B tests/test_proportions.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
+Com Python 3.12, execute `python -B -m unittest discover -s tests` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

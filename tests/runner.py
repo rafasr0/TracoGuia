@@ -94,6 +94,8 @@ def shot(widget, name):
     spin(45)
     assert widget.grab().save(str(Path("local", name + ".png").resolve()))
 
+runpy.run_path("tests/library_cases.py")["test"](log)
+runpy.run_path("tests/reuse.py")["test"](app, shot, log)
 runpy.run_path("tests/measures.py")["test"](app, shot, log)
 runpy.run_path("tests/physique.py")["test"](app, shot, log)
 runpy.run_path("tests/multi.py")["test"](app, shot, log, data)

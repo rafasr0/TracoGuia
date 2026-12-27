@@ -287,7 +287,8 @@ def draw_scene(painter, models, cameras, shaded=False, wire=False):
 def draw(painter, settings, camera=None, shaded=False):
     if "scene" in settings:
         from . import scene3d
-        return scene3d.draw(painter, settings, shaded=shaded)
+        if scene3d.needs_scene(settings["scene"]["models"]):
+            return scene3d.draw(painter, settings, shaded=shaded)
     from .guides import skeleton
     points = settings["points"]
     parts = set(settings["parts"])
