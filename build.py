@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parent
-target = root / "dist" / "TracoGuia-0.9.0.zip"
+target = root / "dist" / "TracoGuia-0.10.0.zip"
 target.parent.mkdir(exist_ok=True)
 with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
     out.write(root / "tracoguia.desktop", "tracoguia.desktop")
@@ -11,7 +11,7 @@ with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
     for filename in ("__init__.py", "panel.py", "pose.py", "layers.py", "references.py",
                      "rig.py", "figure.py", "clothes.py", "editor.py", "guides.py",
                      "camera.py", "rig3d.py", "body3d.py", "clothes3d.py", "render3d.py",
-                     "floor3d.py", "sections.py", "scene3d.py", "Manual.html"):
+                     "floor3d.py", "sections.py", "scene3d.py", "proportions.py", "measure_ui.py", "Manual.html"):
         source = root / "tracoguia" / filename
         if source.suffix == ".py":
             compile(source.read_text(encoding="utf-8"), str(source), "exec")

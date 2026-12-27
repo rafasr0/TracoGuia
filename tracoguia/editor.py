@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QShortcut, QScrollArea, QSlider, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from . import rig, rig3d, guides, render3d, floor3d, scene3d
+from . import rig, rig3d, guides, render3d, floor3d, scene3d, measure_ui, proportions
 from .camera import Camera
 from .sections import Section, primary
 
@@ -107,6 +107,8 @@ class Board(QWidget):
         for key, (_, _, default) in scene3d.TRAITS.items():
             if model.get(key) == default:
                 model.pop(key)
+        if not model.get("proportions"):
+            model.pop("proportions", None)
         self.models[self.index] = model
         self.frame = None
         self.positioned.emit()
@@ -127,6 +129,7 @@ class Board(QWidget):
         cam = self.view.camera
         for i, (m, view) in enumerate(zip(self.members(), self.view.views)):
             dots = {joint: view.project(v) for joint, v in m["points"].items()}
+            sizes = m.get("proportions", {})
             for one, two, radius in bones:
                 ax, ay, az = dots[one]
                 bx, by, bz = dots[two]
@@ -134,6 +137,10 @@ class Board(QWidget):
                 u = max(0, min(1, ((pos[0]-ax)*dx + (pos[1]-ay)*dy) / max(.001, dx*dx + dy*dy)))
                 d2 = (pos[0]-ax-u*dx)**2 + (pos[1]-ay-u*dy)**2
                 depth = az + u * (bz-az)
+                if one in ("head", "neck", "waist"):
+                    radius *= sizes.get("chest" if one == "neck" else one, 100) / 100
+                elif one.endswith(("shoulder", "elbow", "hip", "knee")):
+                    radius *= sizes.get("arm_width" if one.endswith(("shoulder", "elbow")) else "leg_width", 100) / 100
                 width = (radius * view.transform.scale * cam.scale * cam.factor
                          * cam.distance / max(25, cam.distance - depth))
                 if d2 < max(7/k, width)**2:
@@ -477,6 +484,16 @@ class PoseEditor(QDialog):
         self.reset_body = action("Restaurar corpo", self.reset_physique)
         self.reset_body.setToolTip("Voltar à base neutra e à altura de 100%, mantendo a pose e a posição.")
         self.physique.box.addWidget(self.reset_body)
+        measure_ui.build(self, side, group, menu, action)
+
+        def focus_measures(opened):
+            self.instructions.setVisible(not opened)
+            for i in range(point_row.count()):
+                point_row.itemAt(i).widget().setVisible(not opened)
+            self.joint.setVisible(not opened)
+            self.update_tip()
+
+        self.measure_section.toggled.connect(focus_measures)
         self.arrange = Section(side, "Posição na cena", group)
         for field, title in (("x", "Lado"), ("z", "Distância"), ("y", "Elevação"), ("turn", "Girar corpo")):
             slider(self.arrange, field, title, scene3d.LIMITS[field])
@@ -535,8 +552,8 @@ class PoseEditor(QDialog):
         self.flip.setToolTip("Troca o lado do cotovelo ou joelho sem mover o pulso ou o tornozelo.")
         fine.addWidget(self.flip)
         fine.addWidget(action("Espelhar pose", self.mirror_pose))
-        self.repair = action("Restaurar proporções", self.restore)
-        self.repair.setToolTip("Reconecta os membros usando as medidas da pose em pé. Use Desfazer para voltar.")
+        self.repair = action("Reparar pose", self.restore)
+        self.repair.setToolTip("Reconecta os membros usando suas proporções. Use Desfazer para voltar.")
         fine.addWidget(self.repair)
 
         self.visual = Section(side, "Câmera e exibição", group)
@@ -673,6 +690,7 @@ class PoseEditor(QDialog):
 
     def sync_position(self):
         m = self.board.models[self.board.index]
+        measure_ui.sync(self, m.get("proportions", {}))
         self.base_box.blockSignals(True)
         self.base_box.setCurrentIndex(m.get("base", 0))
         self.base_box.blockSignals(False)
@@ -686,6 +704,70 @@ class PoseEditor(QDialog):
         base = self.base_box.currentText().replace("Base ", "").capitalize()
         self.physique.summary("%s · %d%%" % (base, m.get("scale", 100)))
         self.reset_body.setEnabled(any(m.get(k, d) != d for k, (_, _, d) in scene3d.TRAITS.items()))
+
+    def change_measure(self, key, value):
+        # Todo o arraste usa os ossos e apoios do primeiro evento, evitando deriva.
+        b = self.board
+        origin = self.position_start or self.snapshot(b.points)
+        models, index = origin[:2]
+        source = models[index]
+        old = source.get("proportions", {})
+        target = dict(old)
+        keys = (key,)
+        for pair in measure_ui.PAIRS:
+            if key in pair and self.measure_links[pair[0]].isChecked():
+                keys = pair
+                break
+        for name in keys:
+            target[name] = value
+        self._measure_apply(origin, target)
+
+    def reset_proportions(self):
+        self.finish_gesture()
+        self._measure_apply(self.snapshot(self.board.points), {}, reset=True)
+
+    def _measure_apply(self, origin, target, reset=False):
+        b = self.board
+        source = origin[0][origin[1]]
+        previous = source.get("proportions", {})
+        desired = {k: v for k, v in target.items() if v != 100}
+
+        def attempt(values):
+            return proportions.resize(source["points"], previous, values,
+                                      pin_feet=b.pin_feet and b.linked,
+                                      pin_hands=b.pin_hands if b.linked else ())
+
+        points = attempt(desired)
+        limited = points is None
+        if limited and not reset:
+            # Busca o maior passo inteiro possível sem soltar um apoio.
+            keys = set(previous) | set(desired)
+            delta = {k: desired.get(k, 100) - previous.get(k, 100) for k in keys}
+            steps = max(map(abs, delta.values()), default=0)
+            lo, hi = 0, steps
+            desired, points = dict(previous), source["points"]
+            while lo + 1 < hi:
+                mid = (lo + hi) // 2
+                trial = {k: previous.get(k, 100) + round(d * mid / steps) for k, d in delta.items()}
+                trial = {k: v for k, v in trial.items() if v != 100}
+                result = attempt(trial)
+                if result is None:
+                    hi = mid
+                else:
+                    lo, desired, points = mid, trial, result
+        current = b.models[b.index].get("proportions", {})
+        if points is not None and current != desired:
+            if self.position_start is None:
+                self.push_history(origin)
+            b.points = copy_points(points)
+            b.change_position(proportions=desired)
+            self.point_status()
+        else:
+            measure_ui.sync(self, current)
+        if limited:
+            self.help.setText("Limite da pose. Solte os apoios ou mude a pose para ajustar essa medida.")
+        else:
+            self.update_tip()
 
     def reset_physique(self):
         self.finish_gesture()
@@ -852,7 +934,9 @@ class PoseEditor(QDialog):
 
     def update_tip(self):
         key = self.board.active
-        if not self.board.linked:
+        if self.measure_section.isChecked():
+            text = "Use o controle ou digite a porcentagem. O ajuste vale para os dois lados."
+        elif not self.board.linked:
             text = "O modo Livre deixa esticar o corpo. Volte a Articulado em Ajustes do corpo."
         elif not self.board.handles:
             text = "Use as setas para mover este ponto. Reative os pontos em Câmera e exibição."
@@ -884,7 +968,7 @@ class PoseEditor(QDialog):
         points = self.board.points
         x, y, z = points["pelvis"]
         lifted = self.board.models[self.board.index]["y"] != 0
-        offsets = tuple(self.board.floor_level - h for h in floor3d.soles(points))
+        offsets = tuple(self.board.floor_level - h for h in floor3d.soles(points, self.foot_size()))
         placed = points
         if self.board.pin_feet and self.board.linked:
             if any(abs(d) > 1e-6 for d in offsets):
@@ -898,9 +982,22 @@ class PoseEditor(QDialog):
                 self.board.change_position(y=0)
         self.floor.setChecked(True)
 
+    def foot_size(self):
+        item = self.board.models[self.board.index]
+        return item.get("proportions", {}).get("foot", 100) / 100
+
+    def _fit_preset(self, points):
+        settings = self.board.models[self.board.index].get("proportions", {})
+        pose = proportions.resize(points, {}, settings, pin_feet=False) if settings else points
+        if pose is None:
+            self.help.setText("As medidas não cabem nesta pose. Reduza os comprimentos ou escolha outra pose.")
+        return pose
+
     def restore(self):
-        self.replace(rig3d.restore(self.board.points))
-        self.mode.setCurrentIndex(0)
+        pose = self._fit_preset(rig3d.restore(self.board.points))
+        if pose is not None:
+            self.replace(pose)
+            self.mode.setCurrentIndex(0)
 
     def toggle_handles(self, show):
         self.board.handles = show
@@ -918,8 +1015,9 @@ class PoseEditor(QDialog):
 
     def load_pose(self, i):
         if i:
-            pose = rig3d.preset(i - 1)
-            self.replace(pose, floor3d.ground_y(pose))
+            pose = self._fit_preset(rig3d.preset(i - 1))
+            if pose is not None:
+                self.replace(pose, floor3d.ground_y(pose, self.foot_size()))
             self.presets.setCurrentIndex(0)
 
     def replace(self, points, level=None):

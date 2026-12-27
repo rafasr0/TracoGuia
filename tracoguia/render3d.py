@@ -245,7 +245,7 @@ def _scene_skeleton(painter, points, camera):
     try:
         painter.translate(hx, hy)
         painter.scale(scale, scale)
-        skeleton(painter, joints)
+        skeleton(painter, joints, dict(camera.transform.proportions).get("head", 100) / 100)
     finally:
         painter.restore()
 
@@ -258,6 +258,7 @@ def draw_scene(painter, models, cameras, shaded=False, wire=False):
     for owner, (model, camera) in enumerate(pairs, 1):
         points = model["points"]
         shape = camera.transform.shape
+        measures = camera.transform.proportions
         scale = camera.transform.scale * camera.camera.factor
         parts = set(model["parts"])
         if wire or (not shaded and "skeleton" in parts):
@@ -266,11 +267,11 @@ def draw_scene(painter, models, cameras, shaded=False, wire=False):
             continue
         # Índices positivos identificam os corpos e negativos suas roupas.
         if shaded or parts - {"skeleton", "floor", "table"}:
-            mesh = body3d.build(points, None if shaded else parts, shape)
+            mesh = body3d.build(points, None if shaded else parts, shape, measures)
             edges = _collect(mesh, camera, False, shaded, occlusion, solid, owner)
             bodies.append((owner, edges, scale))
         if model["top"] or model["bottom"]:
-            mesh = clothes3d.build(points, model["top"], model["bottom"], shape)
+            mesh = clothes3d.build(points, model["top"], model["bottom"], shape, measures)
             edges = _collect(mesh, camera, True, shaded, occlusion, solid, -owner)
             clothes.append((-owner, edges, scale))
 

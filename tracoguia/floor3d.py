@@ -11,18 +11,18 @@ _RADIUS = 510
 _STEP = 80
 
 
-def _feet(points):
+def _feet(points, size=1.):
     for side in ("l_", "r_"):
-        yield body3d._foot(side, points[side + "ankle"], points[side + "foot"])["rings"]
+        yield body3d._foot(side, points[side + "ankle"], points[side + "foot"], size)["rings"]
 
 
-def soles(points):
-    return tuple(max(v[1] for row in foot for v in row) for foot in _feet(points))
+def soles(points, size=1.):
+    return tuple(max(v[1] for row in foot for v in row) for foot in _feet(points, size))
 
 
-def ground_y(points):
+def ground_y(points, size=1.):
     """Conserve esta altura durante o arraste. No modelo, Y cresce para baixo."""
-    return max(soles(points))
+    return max(soles(points, size))
 
 
 def _plane(camera, level):

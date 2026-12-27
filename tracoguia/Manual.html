@@ -1,10 +1,19 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Traço Guia</title></head>
 <body>
-<h2>Traço Guia 0.9.0</h2>
+<h2>Traço Guia 0.10.0</h2>
 <p>Use <b>Novo estudo</b> para abrir um manequim inteiro ou <b>Usar tela</b> para criar uma guia e uma camada de pintura no desenho atual.</p>
 <h3>O editor compacto</h3>
 <p>Selecione um ponto no manequim ou na lista e leia a dica que aparece abaixo. Abra <b>Apoios</b> para fixar pés e mãos. Em <b>Ajustes do corpo</b> ficam o modo de movimento, a profundidade, o espelhamento e a restauração. Selecione um membro para ver a inversão da dobra. Em <b>Câmera e exibição</b> ficam o giro, a altura e as opções de visualização.</p>
+<h3>Ajustar as proporções de uma figura</h3>
+<p>Selecione o manequim no editor e abra <b>Proporções</b>. Escolha uma região e arraste o controle ou digite a porcentagem à direita. O valor 100% recupera a medida original. Os lados direito e esquerdo mudam juntos.</p>
+<ul>
+<li><b>Cabeça e tronco</b> inclui o tamanho da cabeça, o comprimento do pescoço e do tronco e as larguras de ombros, tórax, cintura e quadril.</li>
+<li><b>Braços e mãos</b> controla os comprimentos do braço e antebraço, a largura dos braços e o tamanho das mãos.</li>
+<li><b>Pernas e pés</b> controla os comprimentos da coxa e da canela, a largura das pernas e o tamanho dos pés.</li>
+</ul>
+<p>Marque <b>Vincular comprimentos</b> para que o próximo ajuste aplique o mesmo percentual aos dois segmentos. No modo articulado, os pulsos ou tornozelos fixos podem limitar um ajuste. Se necessário, solte o apoio em <b>Apoios</b> ou mude a pose. A ponta da mão ou do pé se desloca ao mudar o tamanho da própria extremidade.</p>
+<p><b>Restaurar proporções</b> volta todas as medidas a 100% sem mudar o tipo de corpo. Use <b>Ctrl+Z</b> para desfazer. As medidas acompanham a figura na troca de pose, na duplicação e ao salvar em KRA.</p>
 <h3>Ajustar o tipo de corpo</h3>
 <p>Selecione um manequim no editor. Em <b>Tipo de corpo</b>, escolha a base neutra, masculina ou feminina. A pose continua igual ao trocar de base.</p>
 <ul>
@@ -33,7 +42,7 @@
 <li>Desmarque <b>Mostrar mesa</b> para ocultar o tampo no editor. Para incluí-lo na camada de construção, marque <b>Traços-guia → Mesa de apoio</b>. Essa opção aparece depois de aplicar uma pose com mesa. A mesa é uma referência visual, sem colisões. As mãos também podem ser fixadas sem criar uma mesa.</li>
 <li>Para agachar, use a pose <b>Em pé</b> e deixe <b>Fixar pés ao mover o quadril</b> marcado. Arraste o ponto central da pélvis para baixo. Os dois joelhos dobram dentro do alcance das pernas. Na vista de perfil, experimente arrastar para baixo e para trás. Use os pontos laterais para inclinar a bacia. A fixação mantém os pés onde foram colocados, inclusive quando um está levantado. Para reposicionar um pé, mova o tornozelo ou a ponta diretamente.</li>
 <li>Em <b>Articulado</b>, arraste o pulso para dobrar o cotovelo ou o tornozelo para dobrar o joelho. Gire os membros pelos cotovelos e joelhos. As extremidades das mãos e dos pés ajustam a direção. Use <b>Inverter dobra</b> para trocar o lado da articulação. A cabeça gira no pescoço. Mover o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. Para deslocar o corpo inteiro, solte as mãos e os pés e arraste a pélvis. Os comprimentos permanecem iguais aos do início do gesto.</li>
-<li>Em <b>Livre (deformar)</b>, cada ponto se move sozinho e os membros podem se separar. Para recuperar uma pose deformada, clique em <b>Restaurar proporções</b>. O editor volta ao modo Articulado e usa as medidas do modelo em pé. A direção dos membros pode mudar. Use <b>Desfazer</b> para voltar à pose anterior.</li>
+<li>Em <b>Livre (deformar)</b>, cada ponto se move sozinho e os membros podem se separar. Para recuperar uma pose deformada, clique em <b>Reparar pose</b>. O editor volta ao modo Articulado e usa as proporções escolhidas. A direção dos membros pode mudar. Use <b>Desfazer</b> para voltar à pose anterior.</li>
 <li>Use o seletor de ponto e as setas se dois pontos estiverem sobrepostos. Use <b>Profundidade</b> para aproximar ou afastar o ponto no eixo da frente do corpo. Os nomes de direita e esquerda se referem à vista frontal.</li>
 <li>Use <b>Desfazer</b> e <b>Refazer</b> dentro do editor. Para ver o gesto sem os volumes, marque <b>Ver só a estrutura</b>. <b>Aplicar pose</b> atualiza somente a guia. <b>Cancelar</b> preserva a pose da tela.</li>
 </ol>

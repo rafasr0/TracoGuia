@@ -98,16 +98,23 @@ _TORSO = (
 )
 
 
-def torso_sections(points, shape=(0, 0, 0)):
+def torso_sections(points, shape=(0, 0, 0), proportions=()):
     """Seções compartilhadas com a roupa, da base do pescoço até a bacia."""
+    ratios = dict(proportions)
     neck, chest, waist, pelvis = (points[k] for k in ("neck", "chest", "waist", "pelvis"))
     sx, sy, sz = _across(points, "shoulder", sub(chest, neck))
     hx, hy, hz = _across(points, "hip", sub(pelvis, waist))
     wx, _, wz = frame(unit(add(sy, hy), sy), unit(add(sx, hx), sx))
     shoulder = mix(points["l_shoulder"], points["r_shoulder"], .5)
     hips = mix(points["l_hip"], points["r_hip"], .5)
-    s = max(.7, min(1.16, length(sub(points["r_shoulder"], points["l_shoulder"])) / 170))
-    h = max(.7, min(1.16, length(sub(points["r_hip"], points["l_hip"])) / 104))
+    # As articulações já foram afastadas. Recupere a largura do molde antes
+    # de limitar os eixos, para a cintura não herdar os ajustes das extremidades.
+    shoulders = ratios.get("shoulders", 100) / 100
+    hips_ratio = ratios.get("hips", 100) / 100
+    s = length(sub(points["r_shoulder"], points["l_shoulder"])) / 170
+    h = length(sub(points["r_hip"], points["l_hip"])) / 104
+    s = max(.7, min(1.16, s / shoulders))
+    h = max(.7, min(1.16, h / hips_ratio))
     collar = mix(offset(shoulder, sy, -31), neck, .34)
     base = mix(pelvis, hips, .7)
     sections = [
@@ -138,6 +145,18 @@ def torso_sections(points, shape=(0, 0, 0)):
                 # A escápula precisa alcançar a articulação nos perfis mais finos.
                 rx = max(rx, 80 * s)
             sections[i] = (origin, right, front, rx, rz + _gain(shape, *depth))
+    chest_ratio = ratios.get("chest", 100) / 100
+    waist_ratio = ratios.get("waist", 100) / 100
+    # O contorno entre dois controles interpola as alterações dos raios.
+    if (shoulders, chest_ratio, waist_ratio, hips_ratio) != (1, 1, 1, 1):
+        changes = (1, shoulders, shoulders, chest_ratio,
+                   .52 * chest_ratio + .48 * waist_ratio, waist_ratio,
+                   .46 * waist_ratio + .54 * hips_ratio, hips_ratio, hips_ratio, hips_ratio)
+        for i, (origin, right, front, rx, rz) in enumerate(sections):
+            # A meia largura externa da bacia inclui a espessura do osso
+            # da coxa. Mover a articulação preserva essa margem.
+            radius = rx + 52*h*(hips_ratio - 1) if i == 7 else rx * changes[i]
+            sections[i] = origin, right, front, radius, rz
     return sections
 
 
@@ -147,7 +166,7 @@ def _piece(name, rings, hoops=(), axes=()):
     return {"name": name, "rings": rings, "lines": lines}
 
 
-def _head(points, sections):
+def _head(points, sections, size):
     center = points["head"]
     _, sx, sz, _, _ = sections[0]
     # A nuca se projeta atrás do centro da cabeça.
@@ -160,16 +179,20 @@ def _head(points, sections):
     rings = [ring(offset(offset(center, down, y), front, z), right, front, rx, rz)
              for y, z, rx, rz in profile]
     rings[5][4] = offset(rings[5][4], front, 6)
+    if size != 1:
+        rings = [[mix(center, v, size) for v in row] for row in rings]
     return _piece("head", rings, (4,), (4,))
 
 
-def _neck(points, sections):
+def _neck(points, sections, head_size, neck_length):
     base, right, front, rx, rz = sections[0]
-    top = mix(points["head"], points["neck"], .44)
+    # O anel de cima permanece dentro da cabeça mesmo em pescoços longos.
+    top = mix(points["head"], points["neck"], .44 * min(1., head_size / neck_length))
+    taper = min(1., head_size)
     end = mix(base, sections[2][0], .35)
     x, _, z = frame(sub(end, top), right)
     return _piece("neck", [
-        ring(top, x, z, 16 + .6*(rx - 24), 17 + .6*(rz - 21)),
+        ring(top, x, z, (16 + .6*(rx - 24)) * taper, (17 + .6*(rz - 21)) * taper),
         ring(end, right, front, rx - 5, rz - 1),
     ])
 
@@ -222,7 +245,7 @@ def girth(shape, part, t):
     return _gain(shape, *start)
 
 
-def _limb(name, a, b, front, profile, shape):
+def _limb(name, a, b, front, profile, shape, size):
     right, down, facing = frame(sub(b, a), cross(sub(b, a), front))
     span = max(1.0, length(sub(b, a)))
     rings = []
@@ -235,7 +258,7 @@ def _limb(name, a, b, front, profile, shape):
             delta = girth(shape, part, t)
             width += delta
             depth += delta
-        rings.append(ring(center, right, facing, width, depth))
+        rings.append(ring(center, right, facing, width * size, depth * size))
     # A massa muscular se concentra no ventre do músculo, não na articulação.
     # Interpolar os anéis vizinhos evita qualquer salto ao sair de zero.
     if shape[2] > 0:
@@ -243,7 +266,7 @@ def _limb(name, a, b, front, profile, shape):
             'upper_arm': (4, 4., 2.5), 'forearm': (3, 2., -.5),
             'thigh': (3, 3., 1.5), 'shin': (3, 2., -1.5),
         }[part]
-        factor = shape[2] / 100
+        factor = shape[2] / 100 * size
         volume = []
         for (u, v), start, end in zip(_CIRCLE, rings[i-1], rings[i]):
             mid = offset(mix(start, end, .36), right, amount * factor * u)
@@ -252,10 +275,16 @@ def _limb(name, a, b, front, profile, shape):
     return _piece(name, rings, (2,))
 
 
-def _hand(prefix, wrist, fingers):
+def _horizontal(axis, size):
+    """Expande no plano de apoio sem mudar a altura dos pontos de contato."""
+    return axis[0] * size, axis[1], axis[2] * size
+
+
+def _hand(prefix, wrist, fingers, size=1.):
     # A palma não deve rolar quando o tronco gira sobre as mãos apoiadas.
     v = sub(fingers, wrist)
     x, down, z = frame(v, X)
+    x, z = _horizontal(x, size), _horizontal(z, size)
     span = max(1.0, length(v))
     rings = [ring(offset(wrist, down, span * t), x, z, rx, rz)
              for t, rx, rz in ((-.04, 9, 8), (.39, 14, 8), (.67, 12, 6), (1, 5, 3))]
@@ -265,9 +294,16 @@ def _hand(prefix, wrist, fingers):
     return _piece(prefix + "hand", rings, (1,))
 
 
-def _foot(prefix, ankle, toe):
+def _foot(prefix, ankle, toe, size=1.):
     # O pé é modelado do calcanhar aos dedos, com a canela entrando no segundo anel.
     # A sola depende só dos dois controles do pé, mesmo ao dobrar o joelho.
+    if size != 1.:
+        # O esqueleto já escalou a ponta em XZ. Forme os anéis com a inclinação
+        # original e escale o pé inteiro no plano do piso, inclusive o calcanhar.
+        reference = add(ankle, _horizontal(sub(toe, ankle), 1. / size))
+        base = _foot(prefix, ankle, reference)
+        rings = [[add(ankle, _horizontal(sub(v, ankle), size)) for v in row] for row in base["rings"]]
+        return _piece(prefix + "foot", rings, (3,))
     down = Y
     heel = offset(ankle, down, 24)
     heading = unit(sub(toe, heel), Z)
@@ -295,27 +331,31 @@ def table_bounds(table, floor):
                 yield table_point(table, u, v, y)
 
 
-def build(points, parts=None, shape=(0, 0, 0)):
+def build(points, parts=None, shape=(0, 0, 0), proportions=()):
     """Monta exclusivamente os volumes visíveis, sem projetá-los na câmera."""
-    sections = torso_sections(points, shape)
+    ratios = dict(proportions)
+    sections = torso_sections(points, shape, ratios)
+    head = ratios.get("head", 100) / 100
+    arm = ratios.get("arm_width", 100) / 100
+    leg = ratios.get("leg_width", 100) / 100
     pieces = []
     if parts is None or "head" in parts:
-        pieces.append(_head(points, sections))
+        pieces.append(_head(points, sections, head))
     if parts is None or "torso" in parts:
-        pieces.append(_neck(points, sections))
+        pieces.append(_neck(points, sections, head, ratios.get("neck", 100) / 100))
         pieces.append(_piece("torso", [ring(*section) for section in sections],
                              (3, 5, 7), (4, 12)))
     for prefix in ("l_", "r_"):
         if parts is None or prefix + "arm" in parts:
             a, b, c, tip = (points[prefix + k] for k in ("shoulder", "elbow", "wrist", "hand"))
             front = sections[2][2]
-            pieces.extend((_limb(prefix + "upper_arm", a, b, front, _UPPER, shape),
-                           _limb(prefix + "forearm", b, c, front, _FORE, shape),
-                           _hand(prefix, c, tip)))
+            pieces.extend((_limb(prefix + "upper_arm", a, b, front, _UPPER, shape, arm),
+                           _limb(prefix + "forearm", b, c, front, _FORE, shape, arm),
+                           _hand(prefix, c, tip, ratios.get("hand", 100) / 100)))
         if parts is None or prefix + "leg" in parts:
             a, b, c, tip = (points[prefix + k] for k in ("hip", "knee", "ankle", "foot"))
             front = sections[7][2]
-            pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH, shape),
-                           _limb(prefix + "shin", b, c, front, _SHIN, shape),
-                           _foot(prefix, c, tip)))
+            pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH, shape, leg),
+                           _limb(prefix + "shin", b, c, front, _SHIN, shape, leg),
+                           _foot(prefix, c, tip, ratios.get("foot", 100) / 100)))
     return pieces

@@ -1,16 +1,32 @@
-# Traço Guia 0.9.0
+# Traço Guia 0.10.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.9.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.10.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
-![Quatro manequins em uma mesma cena com alturas e silhuetas diferentes](dist/Tipos-de-corpo-0.9.png)
+![Três manequins com proporções diferentes no editor 3D](dist/Proporcoes-0.10.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.9.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.10.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
+
+## Ajustar proporções
+
+Abra **Guias → Editar pose 3D** ou **Editar cena 3D**. Selecione um manequim e abra **Proporções**. Arraste o controle ou digite um percentual no campo à direita. O valor 100% corresponde ao tamanho original da parte. O ajuste vale para os dois lados do corpo selecionado.
+
+| Grupo | Medidas |
+| --- | --- |
+| **Cabeça e tronco** | Tamanho da cabeça, comprimento do pescoço e do tronco, larguras dos ombros, tórax, cintura e quadril |
+| **Braços e mãos** | Comprimentos do braço e antebraço, largura dos braços e tamanho das mãos |
+| **Pernas e pés** | Comprimentos da coxa e canela, largura das pernas e tamanho dos pés |
+
+Marque **Vincular comprimentos** para aplicar a mesma porcentagem aos dois segmentos do braço ou da perna no próximo ajuste. Para experimentar, duplique uma figura em **Posição na cena**. Na cópia, aumente a cabeça para 140%, diminua os ombros para 85% e encurte o tronco para 90%. Gire a câmera para ver as proporções de perfil.
+
+No modo articulado, os pulsos e tornozelos fixos limitam o alcance. Se um ajuste parar antes do valor escolhido, mude a pose ou solte o apoio correspondente. Ao redimensionar a própria mão ou o pé, a ponta pode se mover. As roupas acompanham as medidas, com possíveis sobreposições nas combinações extremas.
+
+**Restaurar proporções** volta as 15 medidas a 100% e preserva os ajustes de **Tipo de corpo**. **Ctrl+Z** desfaz o último gesto. As medidas acompanham a figura ao trocar de pose, duplicar e salvar em KRA.
 
 ## Ajustar o tipo de corpo
 
@@ -53,7 +69,7 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 - **Fixar pés ao mover o quadril** começa ligado em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. Os joelhos se ajustam juntos dentro do alcance das pernas. Tornozelos e pontas dos pés conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
 - Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites. O modelo permite cruzamentos de membros. Não há simulação de colisões.
 - Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.
-- Em **Livre (deformar)**, cada controle se move sozinho e pode esticar ou separar os segmentos. Voltar a Articulado conserva as medidas atuais. **Restaurar proporções** reconecta os membros usando as medidas do modelo em pé e tenta preservar suas direções. O editor volta ao modo Articulado. É possível desfazer a reconstrução antes de aplicar a pose.
+- Em **Livre (deformar)**, cada controle se move sozinho e pode esticar ou separar os segmentos. Voltar a Articulado conserva as medidas atuais. **Reparar pose** reconecta os membros usando as proporções escolhidas e tenta preservar suas direções. O editor volta ao modo Articulado. É possível desfazer a reconstrução antes de aplicar a pose.
 - **Profundidade** desloca o ponto para a frente ou para trás na direção do corpo. Experimente com a câmera de perfil. Para pontos sobrepostos, escolha o nome na lista e use as setas. Segure Shift para mover mais. Dentro do editor, Ctrl+Z desfaz e Ctrl+Shift+Z refaz. O histórico da pose termina ao fechar o editor.
 - Em **Roupa**, as peças disponíveis são regata, camiseta, manga longa, jaqueta, maiô, vestido, shorts, calça, saia curta e saia longa. Os contornos acompanham a pose em 3D. O recorte das roupas é aproximado quando os corpos se cruzam. Em poses extremas, costuras podem se cruzar. A prévia não simula tecido nem interpreta a imagem de referência.
 - **Novo estudo** cria uma tela de 1800 × 2520 px com papel claro, guia bloqueada e camada de pintura. **Usar tela** adiciona a guia e uma camada transparente sobre o documento atual. Aceita RGB/Alfa de 8 bits, mínimo de 64 px por lado e até 16 milhões de pixels.
@@ -62,8 +78,8 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 
 ## Desenvolvimento
 
-Com Python 3.12, execute `python -B tests/test_rig3d.py`, `python -B tests/test_shapes.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
+Com Python 3.12, execute `python -B tests/test_rig3d.py`, `python -B tests/test_shapes.py`, `python -B tests/test_proportions.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

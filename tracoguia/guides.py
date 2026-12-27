@@ -71,12 +71,12 @@ def dimensions(config):
     return (pose.WIDTH, pose.HEIGHT) if "angle" in config else (rig.WIDTH, rig.HEIGHT)
 
 
-def skeleton(p, points):
+def skeleton(p, points, head_scale=1.):
     pen = QPen(QColor("#4b7699"), 2.7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
     p.save()
     p.setPen(pen)
     p.setBrush(Qt.NoBrush)
-    p.drawEllipse(QPointF(*points["head"]), 40, 52)
+    p.drawEllipse(QPointF(*points["head"]), 40 * head_scale, 52 * head_scale)
     chains = [
         ["head", "neck", "chest", "waist", "pelvis"],
         ["l_shoulder", "neck", "r_shoulder"], ["l_hip", "pelvis", "r_hip"],

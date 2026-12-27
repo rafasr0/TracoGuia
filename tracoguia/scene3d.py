@@ -1,7 +1,7 @@
 """Corpos independentes em coordenadas locais, uma câmera e um plano de chão."""
 from math import cos, hypot, isfinite, radians, sin
 
-from . import body3d, floor3d, render3d
+from . import body3d, floor3d, proportions, render3d
 from .camera import Camera, _extent
 
 
@@ -10,6 +10,8 @@ LIMITS = {"x": (-2000, 2000), "y": (-800, 800), "z": (-2000, 2000), "turn": (-18
 # (mínimo, máximo, valor de referência). Arquivos antigos omitem esses campos.
 TRAITS = {"scale": (25, 200, 100), "base": (0, 2, 0),
           "fat": (-100, 100, 0), "muscle": (-100, 100, 0)}
+MEASURES = {**proportions.LIMITS, "chest": (65, 145), "waist": (60, 150),
+            "arm_width": (65, 145), "leg_width": (65, 145)}
 FIELDS = ("points", "parts", "top", "bottom", "pin_feet", "pin_hands",
           "floor_level", "table", "show_table")
 
@@ -20,8 +22,10 @@ def model(config, index=0):
     for field in LIMITS:
         data[field] = config.get(field, 0)
     data.update({key: config[key] for key in TRAITS if key in config})
+    if config.get("proportions"):
+        data["proportions"] = dict(config["proportions"])
     if "floor_level" not in data:
-        data["floor_level"] = floor3d.ground_y(data["points"])
+        data["floor_level"] = floor3d.ground_y(data["points"], data.get("proportions", {}).get("foot", 100) / 100)
     return data
 
 
@@ -38,6 +42,15 @@ def valid(scene, check):
             return False
         if "floor_level" not in item or not check(dict(item, yaw=0, pitch=0)):
             return False
+        measures = item.get("proportions", {})
+        if not isinstance(measures, dict):
+            return False
+        for key, value in measures.items():
+            if key not in MEASURES or type(value) is not int:
+                return False
+            low, high = MEASURES[key]
+            if not low <= value <= high:
+                return False
         for key, (lo, hi, default) in TRAITS.items():
             v = item.get(key, default)
             if type(v) is not int or not lo <= v <= hi:
@@ -55,8 +68,8 @@ def width(models):
 
 
 def needs_scene(models):
-    return width(models) == WIDTH or any(models[0].get(key, default) != default
-                                         for key, (_, _, default) in TRAITS.items())
+    return (width(models) == WIDTH or bool(models[0].get("proportions"))
+            or any(models[0].get(key, default) != default for key, (_, _, default) in TRAITS.items()))
 
 
 def sync(scene, config):
@@ -110,6 +123,7 @@ class Transform:
         self.x, self.z = 300 + item["x"], item["z"]
         self.scale = item.get("scale", 100) / 100
         self.shape = tuple(item.get(k, 0) for k in ("base", "fat", "muscle"))
+        self.proportions = tuple(sorted(item.get("proportions", {}).items()))
         # O pivô é a projeção da origem do corpo no plano de apoio.
         self.dy = floor - item["floor_level"] * self.scale - item["y"]
         self.local_floor = item["floor_level"] + item["y"] / self.scale
@@ -130,7 +144,8 @@ class WorldCamera(Camera):
     def __init__(self, models, transforms, yaw, pitch, frame):
         data = []
         for m, transform in zip(models, transforms):
-            coords = _extent(tuple((k, tuple(v)) for k, v in m["points"].items()), transform.shape)
+            coords = _extent(tuple((k, tuple(v)) for k, v in m["points"].items()),
+                             transform.shape, transform.proportions)
             data.extend(map(transform.world, coords))
             if "table" in m:
                 bottom = transform.local_floor
@@ -178,7 +193,7 @@ class View:
             feet = []
             radius = 530
             for m, view in zip(models, self.views):
-                for foot in floor3d._feet(m["points"]):
+                for foot in floor3d._feet(m["points"], m.get("proportions", {}).get("foot", 100) / 100):
                     rings = [[view.transform.world(v) for v in row] for row in foot]
                     feet.append((rings, view.transform.scale))
                     x, _, z = rings[0][0]
