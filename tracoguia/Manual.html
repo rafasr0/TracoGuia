@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Traço Guia</title></head>
+<body>
+<h2>Traço Guia 0.8.0</h2>
+<p>Use <b>Novo estudo</b> para abrir um manequim inteiro ou <b>Usar tela</b> para criar uma guia e uma camada de pintura no desenho atual.</p>
+<h3>O editor compacto</h3>
+<p>Selecione um ponto no manequim ou na lista e leia a dica que aparece abaixo. Abra <b>Apoios</b> para fixar pés e mãos. Em <b>Ajustes do corpo</b> ficam o modo de movimento, a profundidade, o espelhamento e a restauração. Selecione um membro para ver a inversão da dobra. Em <b>Câmera e exibição</b> ficam o giro, a altura e as opções de visualização.</p>
+<h3>Montar uma cena com vários manequins</h3>
+<ol>
+<li>Abra <b>Guias → Editar pose 3D</b> e toque em <b>+ Adicionar</b>. Para continuar uma cena que já tem várias figuras, use <b>Editar cena 3D</b>.</li>
+<li>Toque no corpo que deseja editar ou escolha o nome na lista. Só ele mostra os pontos. Com os pontos visíveis, arraste o tronco entre eles para mover a figura no chão. Arraste uma bolinha para mudar a pose.</li>
+<li>Em <b>Posição na cena</b>, ajuste <b>Lado</b>, <b>Distância</b>, <b>Elevação</b> e <b>Girar corpo</b>. Use <b>Duplicar</b> para partir da mesma pose ou <b>Remover</b> para tirar a figura selecionada. Ctrl+Z desfaz a mudança.</li>
+<li>Arraste o fundo para girar a câmera de todos. Use a vista <b>De cima</b> para conferir o espaço entre os corpos. A grade do chão é comum. Corpos e mesas podem se atravessar.</li>
+<li>Confirme em <b>Aplicar cena</b>. No painel, <b>Traços-guia</b> e <b>Roupa</b> ajustam a figura selecionada. Para trocar de figura, abra o editor, selecione outra e aplique.</li>
+</ol>
+<p>Desenhe em <b>Meu traço</b> e salve em KRA para continuar editando a cena. A câmera atualiza a guia e mantém a pintura no lugar. <b>Guardar cena em camada</b> cria uma cópia 2D de toda a vista no grupo <b>Guias da cena</b>. As cópias ficam paradas quando a câmera gira.</p>
+<p>No exercício 2D <b>Cena em quatro figuras.kra</b>, use <b>Próxima</b> e <b>Anterior</b> na aba <b>Guias</b> para estudar a composição por etapas.</p>
+<h3>Montar uma pose</h3>
+<ol>
+<li>Na aba <b>Guias</b>, clique em <b>Editar pose 3D</b>. Escolha uma pose inicial ou ajuste a atual. A bolinha laranja identifica o ponto selecionado. Clique em <b>Tela cheia</b> ou pressione <b>F11</b>. Em tela cheia, <b>Esc</b> volta à janela e mantém a pose.</li>
+<li>Arraste o fundo claro para girar ao redor do corpo. Ajuste <b>Giro</b> e <b>Altura</b> ou escolha uma das seis vistas. Desmarque <b>Mostrar pontos</b> para conferir o volume sem os controles.</li>
+<li>O piso cinza acompanha a câmera. Desmarque <b>Mostrar chão</b> para escondê-lo no editor. O piso fica na altura inicial ao levantar os pés e permite poses no ar. <b>Pés no chão</b> ajusta as duas solas quando a fixação está ativa. Com a fixação desligada, o botão desloca o manequim inteiro até o pé mais baixo tocar o piso.</li>
+<li>Para apoiar as duas mãos, use <b>Articulado</b> e clique em <b>Apoios → Apoiar na mesa</b>. O editor seleciona o tórax. Puxe a bolinha laranja para baixo e observe os cotovelos. Com os pés fixos, os joelhos também se dobram. Arraste a cintura para inclinar o tronco.</li>
+<li>Em <b>Fixar mãos</b>, marque só <b>Esq.</b> ou <b>Dir.</b> para apoiar um lado. Marcar a caixa mantém a posição atual. O botão <b>Apoiar na mesa</b> posiciona as mãos marcadas, ou ambas se nenhuma estiver marcada. O círculo duplo indica um pulso fixo. Arrastar diretamente o pulso, a mão ou o cotovelo redefine o apoio. O tronco para quando um dos braços atinge o limite de alcance.</li>
+<li>Desmarque <b>Mostrar mesa</b> para ocultar o tampo no editor. Para incluí-lo na camada de construção, marque <b>Traços-guia → Mesa de apoio</b>. Essa opção aparece depois de aplicar uma pose com mesa. A mesa é uma referência visual, sem colisões. As mãos também podem ser fixadas sem criar uma mesa.</li>
+<li>Para agachar, use a pose <b>Em pé</b> e deixe <b>Fixar pés ao mover o quadril</b> marcado. Arraste o ponto central da pélvis para baixo. Os dois joelhos dobram dentro do alcance das pernas. Na vista de perfil, experimente arrastar para baixo e para trás. Use os pontos laterais para inclinar a bacia. A fixação mantém os pés onde foram colocados, inclusive quando um está levantado. Para reposicionar um pé, mova o tornozelo ou a ponta diretamente.</li>
+<li>Em <b>Articulado</b>, arraste o pulso para dobrar o cotovelo ou o tornozelo para dobrar o joelho. Gire os membros pelos cotovelos e joelhos. As extremidades das mãos e dos pés ajustam a direção. Use <b>Inverter dobra</b> para trocar o lado da articulação. A cabeça gira no pescoço. Mover o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. Para deslocar o corpo inteiro, solte as mãos e os pés e arraste a pélvis. Os comprimentos permanecem iguais aos do início do gesto.</li>
+<li>Em <b>Livre (deformar)</b>, cada ponto se move sozinho e os membros podem se separar. Para recuperar uma pose deformada, clique em <b>Restaurar proporções</b>. O editor volta ao modo Articulado e usa as medidas do modelo em pé. A direção dos membros pode mudar. Use <b>Desfazer</b> para voltar à pose anterior.</li>
+<li>Use o seletor de ponto e as setas se dois pontos estiverem sobrepostos. Use <b>Profundidade</b> para aproximar ou afastar o ponto no eixo da frente do corpo. Os nomes de direita e esquerda se referem à vista frontal.</li>
+<li>Use <b>Desfazer</b> e <b>Refazer</b> dentro do editor. Para ver o gesto sem os volumes, marque <b>Ver só a estrutura</b>. <b>Aplicar pose</b> atualiza somente a guia. <b>Cancelar</b> preserva a pose da tela.</li>
+</ol>
+<h3>Controlar os traços-guia</h3>
+<p>Abra <b>Traços-guia</b> e experimente <b>Estrutura simples</b>. Marque só os volumes de que precisa. Para incluir o piso na camada de construção, marque <b>Chão em perspectiva</b> nessa lista. Essa opção é independente de <b>Mostrar chão</b> no editor. <b>Corpo inteiro</b> restaura os volumes. <b>Só roupa</b> oculta as formas do corpo.</p>
+<p>Em <b>Roupa</b>, escolha uma peça superior e uma inferior. Maiô e vestido são peças únicas. As linhas verdes sugerem cortes e costuras. Em poses de grande torção, ajuste as sobreposições com seu traço. Para outras roupas, consulte uma imagem no espaço <b>Roupa</b> da aba <b>Referências</b>.</p>
+<h3>Desenhar</h3>
+<p>Desenhe na camada <b>Meu traço</b>. Em <b>Pincel</b>, escolha uma cor e compare <b>Básica</b> com <b>Estabilizador</b>. Se a linha demorar a acompanhar a ponta, volte à básica. Em <b>Referências</b>, toque numa imagem para colher uma cor.</p>
+<p>Antes de exportar, oculte a guia e o grupo <b>Guias da cena</b> quando existir. Salve em KRA para manter a câmera, a pose e as guias. O editor trabalha em 3D e projeta traços 2D na camada de construção. O arquivo da versão 0.1 mantém os controles de busto. Para experimentar o novo manequim a partir dele, clique em <b>Novo estudo</b>.</p>
+</body></html>

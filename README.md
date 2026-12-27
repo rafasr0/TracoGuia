@@ -1,0 +1,55 @@
+# Traço Guia 0.8.0
+
+Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
+
+[Baixar o ZIP do plugin](dist/TracoGuia-0.8.0.zip) · [Manual do painel](tracoguia/Manual.html)
+
+![Editor do Traço Guia com quatro manequins e uma câmera compartilhada](dist/Cena-3D-0.8.png)
+
+## Instalar
+
+1. Baixe o arquivo **TracoGuia-0.8.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
+3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
+
+## Montar uma cena
+
+1. Clique em **Novo estudo** ou em **Usar tela**. Para várias figuras lado a lado, experimente uma tela horizontal. Entre em **Guias → Editar pose 3D** e clique em **+ Adicionar**.
+2. Toque em um corpo ou escolha o nome na lista. Só o selecionado mostra os pontos de articulação. Com os pontos visíveis, arraste o tronco entre eles para mover a figura pelo chão. Arraste um ponto para mudar a pose.
+3. Abra **Posição na cena** para controlar **Lado**, **Distância**, **Elevação** e **Girar corpo**. Ali também é possível duplicar e remover a figura selecionada. **Ctrl+Z** desfaz o último ajuste.
+4. Arraste o fundo para girar a câmera de todos. Experimente a vista **De cima** para separar as figuras e depois **De baixo** para ver a composição do chão. O enquadramento se ajusta ao conjunto.
+5. Confirme em **Aplicar cena**. Escolha a roupa e os traços-guia do manequim selecionado no painel. Para editar outro, use **Editar cena 3D**, selecione a figura e aplique. A grade do chão e a opacidade da guia valem para o conjunto.
+6. Desenhe em **Meu traço**. Salve em **KRA** para manter as figuras editáveis. A câmera muda a guia e preserva sua pintura. Escolha o ângulo antes de finalizar o desenho.
+
+**Guardar cena em camada** cria uma cópia 2D da vista inteira no grupo **Guias da cena**. Use **Ctrl+T** para mover e redimensionar a cópia. Ela permanece fixa ao girar a câmera, assim como as poses guardadas em versões anteriores.
+
+## Controles
+
+- **F11** alterna a tela cheia. **Esc** volta à janela. **Cancelar** descarta os ajustes do editor.
+- **Apoios** reúne pés, mãos e mesa. Para agachar, use a pose **Em pé** com os pés fixos e puxe a pélvis para baixo. Para dobrar os cotovelos, clique em **Apoiar na mesa** e puxe o tórax para baixo. O movimento para no limite do alcance. Cada figura tem seus próprios apoios.
+- **Traços-guia** permite começar com **Estrutura simples**, revelar poucos volumes por vez ou usar **Só roupa**. Antes de exportar, oculte a guia e o grupo de cópias 2D, se houver.
+- **Referências** permite consultar imagens locais e colher cores. Em **Pincel**, compare **Básica** e **Estabilizador** com a caneta. A suavização muda o pincel livre do Krita e pode valer para outras telas.
+
+## Como funciona
+
+- A câmera permite um giro completo de 360° e uma inclinação de −85° a +85°. Há seis vistas prontas. Para deixar o editor mais limpo, desmarque **Mostrar pontos**. Os controles nunca aparecem na camada de construção.
+- A perspectiva é calculada com volumes tridimensionais. A camada recebe as linhas da vista escolhida. A pose, a câmera e a escolha de fixar os pés ficam no KRA. Se você mudar de ângulo depois de desenhar, os seus traços permanecem no mesmo lugar.
+- O editor oferece cinco poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
+- **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. O piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
+- **Fixar pés ao mover o quadril** começa ligado em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. Os joelhos se ajustam juntos dentro do alcance das pernas. Tornozelos e pontas dos pés conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
+- Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites. O modelo permite cruzamentos de membros. Não há simulação de colisões.
+- Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.
+- Em **Livre (deformar)**, cada controle se move sozinho e pode esticar ou separar os segmentos. Voltar a Articulado conserva as medidas atuais. **Restaurar proporções** reconecta os membros usando as medidas do modelo em pé e tenta preservar suas direções. O editor volta ao modo Articulado. É possível desfazer a reconstrução antes de aplicar a pose.
+- **Profundidade** desloca o ponto para a frente ou para trás na direção do corpo. Experimente com a câmera de perfil. Para pontos sobrepostos, escolha o nome na lista e use as setas. Segure Shift para mover mais. Dentro do editor, Ctrl+Z desfaz e Ctrl+Shift+Z refaz. O histórico da pose termina ao fechar o editor.
+- Em **Roupa**, as peças disponíveis são regata, camiseta, manga longa, jaqueta, maiô, vestido, shorts, calça, saia curta e saia longa. Os contornos acompanham a pose em 3D. O recorte das roupas é aproximado quando os corpos se cruzam. Em poses extremas, costuras podem se cruzar. A prévia não simula tecido nem interpreta a imagem de referência.
+- **Novo estudo** cria uma tela de 1800 × 2520 px com papel claro, guia bloqueada e camada de pintura. **Usar tela** adiciona a guia e uma camada transparente sobre o documento atual. Aceita RGB/Alfa de 8 bits, mínimo de 64 px por lado e até 16 milhões de pixels.
+- Para preservar um estudo da versão 0.1, o arquivo mantém o busto original. Abra **Novo estudo** para usar o corpo inteiro. O modelo 0.2 adquire profundidade ao confirmar **Editar pose 3D**. Se editar diretamente a camada de construção, o painel evita regravar seus pixels. Renomeie a camada antiga para iniciar outra com **Usar tela**.
+- O plugin guarda no perfil os caminhos das referências locais. A distribuição não inclui imagens pessoais.
+
+## Desenvolvimento
+
+Com Python 3.12, execute `python -B tests/test_rig3d.py` e `python build.py`. Para verificar o ZIP com o importador oficial, execute `python -B tests/import_zip.py "<pasta de instalação do Krita>"`.
+
+Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
+
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

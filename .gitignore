@@ -1,0 +1,10 @@
+local/
+__pycache__/
+*.pyc
+*.kra~
+*.kra
+*.kra.*
+.venv/
+dist/*
+!dist/TracoGuia-0.8.0.zip
+!dist/Cena-3D-0.8.png

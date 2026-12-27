@@ -1,0 +1,931 @@
+"""Editor modal de pose. Apenas 'Aplicar pose' confirma as alterações na guia."""
+from copy import deepcopy
+
+from PyQt5.QtCore import QEvent, QPointF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QKeySequence, QPainter, QPen
+from PyQt5.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel,
+    QPushButton, QShortcut, QScrollArea, QSlider, QSizePolicy, QVBoxLayout, QWidget,
+)
+
+from . import rig, rig3d, guides, render3d, floor3d, scene3d
+from .camera import Camera
+from .sections import Section, primary
+
+
+def copy_points(points):
+    return {name: tuple(xy) for name, xy in points.items()}
+
+
+def reflected(points):
+    out = {}
+    for key, (x, y, z) in points.items():
+        if key[:2] in ("l_", "r_"):
+            key = ("r_" if key.startswith("l_") else "l_") + key[2:]
+        out[key] = (rig.WIDTH - x, y, z)
+    return out
+
+
+class Board(QWidget):
+    selection = pyqtSignal(str)
+    committed = pyqtSignal(dict)
+    orbit = pyqtSignal(int, int)
+    moved = pyqtSignal()
+    choose_model = pyqtSignal(int)
+    begin_position = pyqtSignal()
+    positioned = pyqtSignal()
+
+    def __init__(self, settings):
+        super().__init__()
+        self.settings = settings
+        self.points = copy_points(settings["points"])
+        if "yaw" not in settings:
+            neutral = rig3d.preset()
+            self.points = {key: (*xy, neutral[key][2]) for key, xy in self.points.items()}
+        self.yaw, self.pitch = settings.get("yaw", 0), settings.get("pitch", 0)
+        self.show_floor = settings.get("show_floor", True)
+        self.floor_level = settings.get("floor_level")
+        if self.floor_level is None:
+            self.floor_level = floor3d.ground_y(self.points)
+        self.rotating = None
+        self.pin_feet = settings.get("pin_feet", True)
+        self.pin_hands = tuple(settings.get("pin_hands", ()))
+        self.table, self.show_table = settings.get("table"), settings.get("show_table", True)
+        self.active = "chest" if self.pin_hands else "pelvis"
+        self.anchor = None
+        self.linked = True
+        self.wire = False
+        self.handles = True
+        self._camera = self._key = None
+        self.frame = settings.get("frame")
+        scene = deepcopy(settings.get("scene"))
+        self.models = (scene["models"] if scene else
+                       [scene3d.model(dict(settings, points=self.points, floor_level=self.floor_level))])
+        self.index = scene["active"] if scene else 0
+        self.view = self.placing = None
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setMinimumSize(230, 320)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setAccessibleName("Manequim articulado. Use as setas para mover o ponto selecionado.")
+
+    def members(self, points=None):
+        models = self.models[:]
+        m = dict(models[self.index], points=self.points if points is None else points,
+                 floor_level=self.floor_level)
+        for field in ("pin_hands", "pin_feet", "show_table", "table"):
+            m.pop(field, None)
+        if self.pin_hands:
+            m["pin_hands"] = list(self.pin_hands)
+        if not self.pin_feet:
+            m["pin_feet"] = False
+        if self.table is not None:
+            m["table"] = self.table
+            if not self.show_table:
+                m["show_table"] = False
+        elif "table" in m["parts"]:
+            m["parts"] = [part for part in m["parts"] if part != "table"]
+        models[self.index] = m
+        return models
+
+    def config(self):
+        return scene3d.pack(self.members(), self.index, self.yaw, self.pitch, self.show_floor, self.frame)
+
+    def load_members(self, models, index):
+        self.models, self.index = models, index
+        m = self.models[index]
+        self.points = copy_points(m["points"])
+        self.pin_feet = m.get("pin_feet", True)
+        self.pin_hands = tuple(m.get("pin_hands", ()))
+        self.table, self.show_table = m.get("table"), m.get("show_table", True)
+        self.floor_level = m["floor_level"]
+        self._key = self._camera = self.view = None
+        self.update()
+
+    def change_position(self, **fields):
+        self.models[self.index] = dict(self.models[self.index], **fields)
+        self.frame = None
+        self.positioned.emit()
+        self.update()
+
+    def body_at(self, at):
+        """Seleciona também entre as alças, inclusive em poses de perfil."""
+        if len(self.models) == 1 or not self.handles:
+            return None
+        self.camera()
+        k, ox, oy = self.transform()
+        pos = ((at.x() - ox) / k, (at.y() - oy) / k)
+        bones = [("head", "neck", 40), ("neck", "waist", 52), ("waist", "pelvis", 57),
+                 ("l_shoulder", "r_shoulder", 24), ("l_hip", "r_hip", 26)]
+        for chain in rig3d._CHAINS:
+            bones.extend((a, b, 22) for a, b in zip(chain, chain[1:]))
+        hits = []
+        cam = self.view.camera
+        for i, (m, view) in enumerate(zip(self.members(), self.view.views)):
+            dots = {joint: view.project(v) for joint, v in m["points"].items()}
+            for one, two, radius in bones:
+                ax, ay, az = dots[one]
+                bx, by, bz = dots[two]
+                dx, dy = bx - ax, by - ay
+                u = max(0, min(1, ((pos[0]-ax)*dx + (pos[1]-ay)*dy) / max(.001, dx*dx + dy*dy)))
+                d2 = (pos[0]-ax-u*dx)**2 + (pos[1]-ay-u*dy)**2
+                depth = az + u * (bz-az)
+                width = radius * cam.scale * cam.factor * cam.distance / max(25, cam.distance - depth)
+                if d2 < max(7/k, width)**2:
+                    hits.append((depth, -d2, i))
+        return max(hits)[2] if hits else None
+
+    def sizeHint(self):
+        return QSize(500, 690)
+
+    def transform(self):
+        width = scene3d.WIDTH if scene3d.needs_scene(self.models) else rig.WIDTH
+        k = min((self.width() - 28) / width, (self.height() - 28) / rig.HEIGHT)
+        return k, (self.width() - rig.WIDTH * k) / 2, (self.height() - rig.HEIGHT * k) / 2
+
+    def camera(self):
+        if self.anchor is not None:
+            return self.anchor[2]
+        if scene3d.needs_scene(self.models):
+            models = self.members()
+            fixed = self.placing[2] if self.placing else None
+            key = (models, self.yaw, self.pitch, self.frame, fixed)
+            if key != self._key:
+                self.view = scene3d.View(models, self.yaw, self.pitch, self.frame, fixed)
+                self._key = key
+            return self.view.views[self.index]
+        self.view = None
+        key = (self.points, self.yaw, self.pitch, self.frame, self.table, self.floor_level)
+        if key != self._key:
+            self._camera = Camera(*key)
+            self._key = key
+        return self._camera
+
+    def dot(self, key, camera=None):
+        k, ox, oy = self.transform()
+        x, y, _ = (camera or self.camera()).project(self.points[key])
+        return QPointF(ox + x * k, oy + y * k)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        try:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#fcfbf7"))
+            p.drawRoundedRect(self.rect(), 7, 7)
+            k, ox, oy = self.transform()
+            p.save()
+            p.translate(ox, oy)
+            p.scale(k, k)
+            p.setPen(QPen(QColor("#edece7"), 1 / k, Qt.DotLine))
+            p.drawLine(300, 0, 300, 840)
+            p.drawLine(0, 420, 600, 420)
+            camera = self.camera()
+            if self.view is not None:
+                self.view.paint(p, self.members(), True, self.wire, self.show_floor)
+            else:
+                if self.show_floor:
+                    floor3d.draw(p, self.points, camera, self.floor_level)
+                if self.table is not None and self.show_table:
+                    floor3d.draw_table(p, self.points, camera, self.table, self.floor_level)
+                if self.wire:
+                    guides.skeleton(p, {name: camera.project(xyz)[:2] for name, xyz in self.points.items()})
+                else:
+                    config = dict(self.models[self.index], points=self.points, parts=guides.BODY,
+                                  yaw=self.yaw, pitch=self.pitch)
+                    render3d.draw(p, config, camera, shaded=True)
+            p.restore()
+            if not self.handles:
+                return
+            for key in sorted(self.points, key=lambda name: (name == self.active, camera.project(self.points[name])[2])):
+                at = self.dot(key, camera)
+                if self.linked and key.endswith("_wrist") and key[:2] in self.pin_hands:
+                    p.setPen(QPen(QColor("#17675f"), 1.6))
+                    p.setBrush(QColor(26, 152, 125, 45))
+                    p.drawEllipse(at, 10.5, 10.5)
+                if key == self.active:
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(QColor(205, 91, 39, 45))
+                    p.drawEllipse(at, 14, 14)
+                    p.setBrush(QColor("#b24c22"))
+                    p.setPen(QPen(QColor("#ffffff"), 2))
+                    p.drawEllipse(at, 8.5, 8.5)
+                else:
+                    main = key in ("pelvis", "head", "chest", "l_wrist", "r_wrist", "l_ankle", "r_ankle")
+                    p.setPen(QPen(QColor(23, 103, 95, 255 if main else 175), 2 if main else 1.5))
+                    p.setBrush(QColor("#f6fffe"))
+                    radius = 5.3 if main else 3.9
+                    p.drawEllipse(at, radius, radius)
+        finally:
+            p.end()
+
+    def select(self, key):
+        self.active = key
+        self.update()
+        self.selection.emit(key)
+
+    def nearest(self, at):
+        if not self.handles:
+            return None
+        # Quando dois pontos coincidem, o seletor lateral desempata.
+        camera = self.camera()
+        def score(name):
+            dist = at - self.dot(name, camera)
+            return (dist.x() ** 2 + dist.y() ** 2, name != self.active, -camera.project(self.points[name])[2])
+        key = min(self.points, key=score)
+        return key if score(key)[0] <= 17 ** 2 else None
+
+    def press(self, at):
+        key = self.nearest(at)
+        self.setFocus()
+        if not key:
+            index = self.body_at(at)
+            if index is not None:
+                if index != self.index:
+                    self.choose_model.emit(index)
+                self.camera()
+                self.placing = (at, self.models[self.index], self.view.camera, False)
+                self.setCursor(Qt.ClosedHandCursor)
+                return
+            self.rotating = (at, self.yaw, self.pitch)
+            self.setCursor(Qt.SizeAllCursor)
+            return
+        self.select(key)
+        self.anchor = (at, copy_points(self.points), self.camera())
+        self.setCursor(Qt.ClosedHandCursor)
+
+    def solve(self, original, target):
+        result = rig3d.move(original, self.active, *target, locked=self.linked,
+                            pin_feet=self.pin_feet, pin_hands=self.pin_hands)
+        hips = self.active in ("pelvis", "l_hip", "r_hip")
+        pinned = ((self.pin_feet and hips) or (self.pin_hands and
+                  (hips or self.active in ("chest", "waist", "neck", "l_shoulder", "r_shoulder"))))
+        if self.linked and pinned and result != original and self.frame is None:
+            self.frame = self.camera().framing()
+        return result
+
+    def drag(self, at):
+        if self.placing is not None:
+            start, original, cam, started = self.placing
+            if not started and (at - start).manhattanLength() < 4:
+                return
+            if not started:
+                self.begin_position.emit()
+                self.placing = (start, original, cam, True)
+            scale = self.transform()[0] * cam.scale * cam.factor
+            delta = (at - start) / scale
+            right, forward = delta.x(), delta.y() * (-1 if cam.sb < -.1 else 1)
+            x = original["x"] + cam.ca * right + cam.sa * forward
+            z = original["z"] - cam.sa * right + cam.ca * forward
+            self.change_position(x=round(max(-2000, min(2000, x))), z=round(max(-2000, min(2000, z))))
+            return
+        if self.rotating:
+            start, yaw, pitch = self.rotating
+            dx, dy = (at - start).x(), (at - start).y()
+            self.orbit.emit(round(yaw - .55 * dx + 180) % 360 - 180, max(-85, min(85, round(pitch + .45 * dy))))
+            return
+        if self.anchor is None:
+            self.setCursor(Qt.OpenHandCursor if self.nearest(at) or self.body_at(at) is not None else Qt.ArrowCursor)
+            return
+        start, original, camera = self.anchor
+        delta = (at - start) / self.transform()[0]
+        if delta.manhattanLength() < .5:
+            self.points = original
+        else:
+            x, y, z = camera.project(original[self.active])
+            target = camera.unproject(x + delta.x(), y + delta.y(), z)
+            self.points = self.solve(original, target)
+        self.moved.emit()
+        self.update()
+
+    def release(self):
+        if self.placing is not None:
+            self.placing = None
+            self.setCursor(Qt.OpenHandCursor)
+            self.update()
+        if self.rotating:
+            self.rotating = None
+            self.setCursor(Qt.ArrowCursor)
+        if self.anchor is not None:
+            original = self.anchor[1]
+            self.anchor = None
+            self.setCursor(Qt.OpenHandCursor)
+            if self.points != original:
+                self.committed.emit(original)
+            self.update()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.press(event.localPos())
+
+    def mouseMoveEvent(self, event):
+        self.drag(event.localPos())
+
+    def mouseReleaseEvent(self, event):
+        self.release()
+
+    def tabletEvent(self, event):
+        if event.type() == QEvent.TabletPress:
+            self.press(event.posF())
+        elif event.type() == QEvent.TabletMove:
+            self.drag(event.posF())
+        elif event.type() == QEvent.TabletRelease:
+            self.release()
+        event.accept()
+
+    def keyPressEvent(self, event):
+        keys = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Down: (0, 1), Qt.Key_Up: (0, -1)}
+        if event.key() in keys and self.anchor is None:
+            dx, dy = keys[event.key()]
+            step = 10 if event.modifiers() & Qt.ShiftModifier else 2
+            old = self.points
+            cam = self.camera()
+            x, y, z = cam.project(old[self.active])
+            self.points = self.solve(old, cam.unproject(x + dx * step, y + dy * step, z))
+            self.moved.emit()
+            if old != self.points:
+                self.committed.emit(copy_points(old))
+                self.update()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
+class PoseEditor(QDialog):
+    def __init__(self, config, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Traço Guia  •  Pose e câmera 3D")
+        self.previous, self.future = [], []
+        self.board = Board(config)
+        main = QHBoxLayout(self)
+        main.setSpacing(15)
+        main.addWidget(self.board, 1)
+        sidebar = QWidget()
+        scroll = QScrollArea()
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFixedWidth(max(244, self.fontMetrics().horizontalAdvance("Fixar pés ao mover o quadril") + 56))
+        side = QVBoxLayout(sidebar)
+        side.setSpacing(8)
+        side.setContentsMargins(0, 4, 0, 2)
+        scroll.setWidget(sidebar)
+
+        def label(text, bold=False):
+            item = QLabel(text)
+            item.setWordWrap(True)
+            f = item.font()
+            f.setBold(bold)
+            item.setFont(f)
+            return item
+
+        def action(name, fn):
+            b = QPushButton(name)
+            b.setMinimumHeight(30)
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda checked=False: fn())
+            return b
+
+        def menu(name):
+            options = QComboBox()
+            options.setAccessibleName(name)
+            options.setMinimumHeight(30)
+            options.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            return options
+
+        def control(layout, limit, labeltext):
+            bar = QSlider(Qt.Horizontal)
+            bar.setRange(-limit, limit)
+            bar.setAccessibleName(labeltext)
+            line = QHBoxLayout()
+            line.addWidget(QLabel(labeltext))
+            line.addWidget(bar, 1)
+            value = QLabel()
+            value.setMinimumWidth(39)
+            line.addWidget(value)
+            layout.addLayout(line)
+            return bar, value
+
+        choose = QHBoxLayout()
+        self.model_box = menu("Manequim ativo")
+        self.model_box.activated[int].connect(self.switch_model)
+        self.board.choose_model.connect(self.switch_model)
+        choose.addWidget(self.model_box, 1)
+        self.add_btn = action("+ Adicionar", self.add_model)
+        self.add_btn.setToolTip("Adicionar um manequim à mesma cena 3D.")
+        choose.addWidget(self.add_btn)
+        side.addLayout(choose)
+        self.presets = menu("Pose inicial")
+        self.presets.addItem("Escolher pose…")
+        self.presets.addItems(rig.PRESETS)
+        self.presets.activated[int].connect(self.load_pose)
+        side.addWidget(self.presets)
+        self.views = menu("Vista da câmera")
+        self.views.addItems(["Escolher vista…", "Frente", "Três quartos", "Perfil", "Costas", "De cima", "De baixo"])
+        self.views.activated[int].connect(self.view_preset)
+        side.addWidget(self.views)
+        self.instructions = label("")
+        side.addWidget(self.instructions)
+        side.addSpacing(9)
+        point_row = QHBoxLayout()
+        mark = QLabel("●")
+        mark.setStyleSheet("color: #ce6734; font-size: 14px;")
+        point_row.addWidget(mark)
+        point_row.addWidget(label("Ponto selecionado", True), 1)
+        side.addLayout(point_row)
+        self.joint = menu("Ponto selecionado")
+        for key, name in rig.LABELS.items():
+            self.joint.addItem(name, key)
+        self.joint.setCurrentIndex(self.joint.findData(self.board.active))
+        self.joint.activated[int].connect(self.choose)
+        self.board.selection.connect(lambda key: self.joint.setCurrentIndex(self.joint.findData(key)))
+        side.addWidget(self.joint)
+        self.help = label("")
+        self.help.setMinimumHeight(self.fontMetrics().lineSpacing() * 3)
+        self.help.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        side.addWidget(self.help)
+
+        group = []
+        self.arrange = Section(side, "Posição na cena", group)
+        self.positions, self.position_start = {}, None
+        for field, title in (("x", "Lado"), ("z", "Distância"), ("y", "Elevação"), ("turn", "Girar corpo")):
+            bar, number = control(self.arrange.box, scene3d.LIMITS[field][1], title)
+            bar.sliderPressed.connect(self.start_position)
+            bar.valueChanged.connect(lambda value, key=field: self.move_position(key, value))
+            bar.sliderReleased.connect(self.finish_position)
+            self.positions[field] = bar, number
+        self.positions["z"][0].setToolTip("Valores positivos trazem o corpo para a frente da cena.")
+        self.positions["y"][0].setToolTip("Zero mantém os pés na altura do chão.")
+        self.board.positioned.connect(self.sync_position)
+        self.board.begin_position.connect(lambda: self.record(self.board.points))
+        manage = QHBoxLayout()
+        self.duplicate_btn = action("Duplicar", lambda: self.add_model(True))
+        self.remove_btn = action("Remover", self.remove_model)
+        manage.addWidget(self.duplicate_btn)
+        manage.addWidget(self.remove_btn)
+        self.arrange.box.addLayout(manage)
+        self.supports = Section(side, "Apoios", group)
+        supports = self.supports.box
+        self.pin = QCheckBox("Fixar pés ao mover o quadril")
+        self.pin.setChecked(self.board.pin_feet)
+        self.pin.setToolTip("Mantém cada pé onde você o colocou. Para apoiar os dois na grade, use Pés no chão.")
+        self.pin.toggled.connect(self.pin_changed)
+        supports.addWidget(self.pin)
+        self.ground_btn = action("Pés no chão", self.ground)
+        supports.addWidget(self.ground_btn)
+        hand_row = QHBoxLayout()
+        hand_row.addWidget(QLabel("Fixar mãos"))
+        self.hand_checks = {}
+        for prefix, title, name in (("l_", "Esq.", "esquerda"), ("r_", "Dir.", "direita")):
+            check = QCheckBox(title)
+            check.setAccessibleName("Fixar mão " + name)
+            check.setToolTip("Fixar a mão " + name + " na posição atual ao mover o tronco.")
+            check.setChecked(prefix in self.board.pin_hands)
+            self.hand_checks[prefix] = check
+            check.toggled.connect(self.hand_changed)
+            hand_row.addWidget(check)
+        supports.addLayout(hand_row)
+        self.table_btn = action("Apoiar na mesa", self.place_hands)
+        self.table_btn.setToolTip("Apoia as mãos marcadas. Se nenhuma estiver marcada, usa as duas.")
+        supports.addWidget(self.table_btn)
+        self.table_visible = QCheckBox("Mostrar mesa")
+        self.table_visible.setToolTip("Para incluir a mesa na guia, abra Traços-guia e marque Mesa de apoio.")
+        self.table_visible.toggled.connect(self.toggle_table)
+        supports.addWidget(self.table_visible)
+
+        self.adjust = Section(side, "Ajustes do corpo", group)
+        fine = self.adjust.box
+        self.mode = menu("Movimento")
+        self.mode.addItems(["Articulado", "Livre (deformar)"])
+        self.mode.currentIndexChanged.connect(self.mode_changed)
+        fine.addWidget(self.mode)
+        self.z, self.z_label = control(fine, 500, "Profundidade")
+        self.z.setToolTip("Valores positivos levam o ponto para a frente do corpo.")
+        self.depth_start = None
+        self.z.sliderPressed.connect(self.depth_press)
+        self.z.valueChanged.connect(self.depth_move)
+        self.z.sliderReleased.connect(self.depth_release)
+        self.flip = action("Inverter dobra", self.invert)
+        self.flip.setToolTip("Troca o lado do cotovelo ou joelho sem mover o pulso ou o tornozelo.")
+        fine.addWidget(self.flip)
+        fine.addWidget(action("Espelhar pose", self.mirror_pose))
+        self.repair = action("Restaurar proporções", self.restore)
+        self.repair.setToolTip("Reconecta os membros usando as medidas da pose em pé. Use Desfazer para voltar.")
+        fine.addWidget(self.repair)
+
+        self.visual = Section(side, "Câmera e exibição", group)
+        view = self.visual.box
+        self.yaw, self.yaw_label = control(view, 180, "Giro")
+        self.pitch, self.pitch_label = control(view, 85, "Altura")
+        self.yaw.valueChanged.connect(self.camera_changed)
+        self.pitch.valueChanged.connect(self.camera_changed)
+        self.board.orbit.connect(self.set_camera)
+        self.set_camera(self.board.yaw, self.board.pitch)
+        self.board.frame = config.get("frame")
+        self.floor = QCheckBox("Mostrar chão")
+        self.floor.setChecked(self.board.show_floor)
+        self.floor.setToolTip("Para levar o piso à guia, marque Chão em perspectiva em Traços-guia.")
+        self.floor.toggled.connect(self.toggle_floor)
+        view.addWidget(self.floor)
+        self.wire = QCheckBox("Ver só a estrutura")
+        self.wire.toggled.connect(self.simplify)
+        view.addWidget(self.wire)
+        self.handles = QCheckBox("Mostrar pontos")
+        self.handles.setChecked(True)
+        self.handles.toggled.connect(self.toggle_handles)
+        view.addWidget(self.handles)
+        self.board.selection.connect(self.point_status)
+        self.board.selection.connect(self.update_tip)
+        self.board.moved.connect(self.point_status)
+        self.mode_changed(0)
+        side.addStretch()
+        controls = QHBoxLayout()
+        self.undo_btn = action("Desfazer", self.undo)
+        self.redo_btn = action("Refazer", self.redo)
+        controls.addWidget(self.undo_btn)
+        controls.addWidget(self.redo_btn)
+        self.board.committed.connect(self.record)
+        self.history_buttons()
+        for key, fn in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Ctrl+Y", self.redo)):
+            QShortcut(QKeySequence(key), self, activated=fn)
+        self.apply_btn = action("Aplicar pose", self.accept)
+        self.apply_btn.setDefault(True)
+        primary(self.apply_btn)
+        # Os comandos globais ficam fora da rolagem em telas pequenas.
+        rail = QVBoxLayout()
+        head = QHBoxLayout()
+        self.heading = title = label("Pose 3D", True)
+        f = title.font()
+        f.setPointSizeF(max(11, f.pointSizeF() + 2))
+        title.setFont(f)
+        head.addWidget(title, 1)
+        self.fullscreen_btn = action("Tela cheia   F11", self.toggle_fullscreen)
+        self.fullscreen_btn.setToolTip("F11 alterna a tela cheia do editor. Esc volta à janela.")
+        self.window_geometry = None
+        head.addWidget(self.fullscreen_btn)
+        rail.addLayout(head)
+        rail.addWidget(scroll, 1)
+        rail.addLayout(controls)
+        confirm = QHBoxLayout()
+        confirm.addWidget(action("Cancelar", self.reject), 2)
+        confirm.addWidget(self.apply_btn, 3)
+        rail.addLayout(confirm)
+        main.addLayout(rail)
+        screen = parent.screen() if parent else QApplication.primaryScreen()
+        size = screen.availableGeometry().size()
+        self.sync_models()
+        preferred = 1180 if "scene" in config else 825
+        self.resize(min(preferred, int(size.width() * .85)), min(850, int(size.height() * .88)))
+        self.board.setFocus()
+
+    def finish_gesture(self):
+        self.board.release()
+        if self.depth_start is not None:
+            self.depth_release()
+        self.finish_position()
+
+    def sync_models(self):
+        b = self.board
+        multi = len(b.models) > 1
+        self.heading.setText("Cena 3D" if multi else "Pose 3D")
+        self.apply_btn.setText("Aplicar cena" if multi else "Aplicar pose")
+        self.model_box.clear()
+        for i, m in enumerate(b.models):
+            self.model_box.addItem(m["name"], i)
+        self.model_box.setCurrentIndex(b.index)
+        self.remove_btn.setEnabled(len(b.models) > 1)
+        self.arrange.summary("%d na cena" % len(b.models) if len(b.models) > 1 else "")
+        self.instructions.setText("Arraste o corpo entre os pontos para mover no chão. O fundo gira a câmera."
+                                  if len(b.models) > 1 else "Arraste o fundo para girar a câmera.")
+        self.sync_position()
+        self.sync_supports()
+        self.point_status()
+        self.board.update()
+
+    def switch_model(self, index):
+        self.finish_gesture()
+        b = self.board
+        if 0 <= index < len(b.models) and index != b.index:
+            b.load_members(b.members(), index)
+            self.sync_models()
+            b.setFocus()
+
+    def add_model(self, duplicate=False):
+        self.finish_gesture()
+        b = self.board
+        self.record(b.points)
+        models = b.members()
+        source = models[b.index]
+        fresh = deepcopy(source) if duplicate else scene3d.model(guides.default())
+        if not duplicate and "floor" in source["parts"]:
+            fresh["parts"].append("floor")
+        names = {m["name"] for m in models}
+        number = 1
+        while "Manequim %d" % number in names:
+            number += 1
+        fresh["name"] = "Manequim %d" % number
+        fresh["x"], fresh["z"] = scene3d.place_new(models, b.yaw)
+        models.append(fresh)
+        b.load_members(models, len(models)-1)
+        b.frame = None
+        b.select("pelvis")
+        self.sync_models()
+        b.setFocus()
+
+    def remove_model(self):
+        self.finish_gesture()
+        b = self.board
+        if len(b.models) <= 1:
+            return
+        self.record(b.points)
+        models = b.members()
+        models.pop(b.index)
+        b.load_members(models, min(b.index, len(models)-1))
+        b.frame = None
+        self.sync_models()
+        b.setFocus()
+
+    def sync_position(self):
+        m = self.board.models[self.board.index]
+        for key, (bar, label) in self.positions.items():
+            bar.blockSignals(True)
+            bar.setValue(round(m[key]))
+            bar.blockSignals(False)
+            label.setText(str(round(m[key])) + ("°" if key == "turn" else ""))
+
+    def start_position(self):
+        self.position_start = self.snapshot(self.board.points)
+
+    def move_position(self, key, value):
+        if self.position_start is None:
+            self.record(self.board.points)
+        self.board.change_position(**{key: value})
+
+    def finish_position(self):
+        if self.position_start is not None:
+            if self.position_start != self.snapshot(self.board.points):
+                self.push_history(self.position_start)
+            self.position_start = None
+
+    def toggle_fullscreen(self):
+        self.finish_gesture()
+        if self.isFullScreen():
+            self.showNormal()
+            if self.window_geometry is not None:
+                self.restoreGeometry(self.window_geometry)
+        else:
+            self.window_geometry = self.saveGeometry()
+            self.showFullScreen()
+        self.board.setFocus()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and hasattr(self, "fullscreen_btn"):
+            self.fullscreen_btn.setText("Sair da tela cheia    F11" if self.isFullScreen() else "Tela cheia    F11")
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_F11 or (event.key() == Qt.Key_Escape and self.isFullScreen()):
+            if not event.isAutoRepeat():
+                self.toggle_fullscreen()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def view_preset(self, i):
+        if i:
+            angles = [(0, 0), (40, 8), (90, 0), (180, 0), (12, 55), (12, -50)]
+            self.set_camera(*angles[i - 1])
+            self.views.setCurrentIndex(0)
+
+    def set_camera(self, yaw, pitch):
+        self.yaw.setValue(yaw)
+        self.pitch.setValue(pitch)
+        self.camera_changed()
+
+    def camera_changed(self):
+        angles = self.yaw.value(), self.pitch.value()
+        if (self.board.yaw, self.board.pitch) != angles:
+            self.board.frame = None
+        self.board.yaw, self.board.pitch = angles
+        self.yaw_label.setText("%d°" % self.board.yaw)
+        self.pitch_label.setText("%d°" % self.board.pitch)
+        self.board.update()
+
+    def point_status(self):
+        key = self.board.active
+        z = round(self.board.points[key][2])
+        if self.depth_start is None:
+            self.z.blockSignals(True)
+            self.z.setValue(z)
+            self.z.blockSignals(False)
+        self.z_label.setText(str(z))
+        self.flip.setVisible(key.startswith(("l_", "r_")))
+
+    def depth_press(self):
+        self.depth_start = copy_points(self.board.points)
+
+    def depth_move(self, value):
+        key = self.board.active
+        old = self.depth_start or self.board.points
+        x, y, z = old[key]
+        new = self.board.solve(old, (x, y, value))
+        if self.depth_start is None and old != new:
+            self.record(old)
+        self.board.points = new
+        self.point_status()
+        self.board.update()
+
+    def depth_release(self):
+        if self.depth_start and self.depth_start != self.board.points:
+            self.record(self.depth_start)
+        self.depth_start = None
+        self.point_status()
+
+    def invert(self):
+        new = rig3d.flip(self.board.points, self.board.active)
+        if new != self.board.points:
+            self.replace(new)
+
+    def mode_changed(self, index):
+        self.board.linked = index == 0
+        self.pin.setEnabled(self.board.linked)
+        self.table_btn.setEnabled(self.board.linked)
+        for check in self.hand_checks.values():
+            check.setEnabled(self.board.linked)
+        self.pin_changed(self.pin.isChecked())
+
+    def hand_changed(self):
+        self.board.pin_hands = tuple(s for s, check in self.hand_checks.items() if check.isChecked())
+        self.pin_changed(self.pin.isChecked())
+        self.board.update()
+
+    def toggle_table(self, show):
+        self.board.show_table = show
+        self.board.update()
+
+    def sync_supports(self):
+        self.pin.blockSignals(True)
+        self.pin.setChecked(self.board.pin_feet)
+        self.pin.blockSignals(False)
+        for side, check in self.hand_checks.items():
+            check.blockSignals(True)
+            check.setChecked(side in self.board.pin_hands)
+            check.blockSignals(False)
+        self.table_visible.setVisible(self.board.table is not None)
+        self.table_visible.blockSignals(True)
+        self.table_visible.setChecked(self.board.table is not None and self.board.show_table)
+        self.table_visible.blockSignals(False)
+        self.pin_changed(self.pin.isChecked())
+
+    def place_hands(self):
+        sides = self.board.pin_hands or ("l_", "r_")
+        result = rig3d.on_table(self.board.points, sides)
+        if not result:
+            self.help.setText("A mesa ficou fora de alcance. Experimente a pose Em pé.")
+            return
+        points, table = result
+        self.replace(points)
+        self.board.pin_hands = sides
+        self.board.table, self.board.show_table = table, True
+        self.sync_supports()
+        self.board.select("chest")
+
+    def mirror_pose(self):
+        self.replace(reflected(self.board.points))
+        self.board.pin_hands = tuple(s for s, other in (("l_", "r_"), ("r_", "l_"))
+                                     if other in self.board.pin_hands)
+        if self.board.table is not None:
+            x, y, z, angle = self.board.table
+            self.board.table = [rig.WIDTH - x, y, z, -angle]
+        self.sync_supports()
+
+    def pin_changed(self, pinned):
+        self.board.pin_feet = pinned
+        labels = ["Pés"] if pinned else []
+        if self.board.pin_hands:
+            labels.append("Mãos" if len(self.board.pin_hands) == 2 else
+                          ("Mão esq." if "l_" in self.board.pin_hands else "Mão dir."))
+        self.supports.summary((" · ".join(labels) or "Livres") if self.board.linked else "Desligados")
+        self.adjust.summary("" if self.board.linked else "Livre")
+        self.update_tip()
+        self.ground_btn.setToolTip("Apoia as duas solas no chão, ajustando os joelhos." if pinned and self.board.linked
+                                   else "Move o corpo inteiro até o pé mais baixo tocar o chão.")
+
+    def update_tip(self):
+        key = self.board.active
+        if not self.board.linked:
+            text = "O modo Livre deixa esticar o corpo. Volte a Articulado em Ajustes do corpo."
+        elif not self.board.handles:
+            text = "Use as setas para mover este ponto. Reative os pontos em Câmera e exibição."
+        elif key in ("chest", "pelvis") and self.board.pin_hands:
+            text = "Arraste o ponto para baixo. Os cotovelos dobram e as mãos ficam no lugar."
+        elif key == "pelvis":
+            text = ("Puxe o ponto laranja para baixo para agachar. Toque em outro ponto para movê-lo."
+                    if self.board.pin_feet else "Arraste o ponto laranja para mover o corpo inteiro.")
+        elif key.endswith(("wrist", "ankle")):
+            text = ("Arraste o pulso para dobrar o cotovelo. Para fixar a mão, abra Apoios."
+                    if key.endswith("wrist") else "Arraste o tornozelo para dobrar o joelho.")
+        elif key.endswith(("elbow", "knee")):
+            text = "Arraste para girar o membro. Para inverter a dobra, abra Ajustes do corpo."
+        elif key.endswith(("hand", "foot")):
+            text = "Arraste a ponta para mudar a direção. Ajuste a profundidade em Ajustes do corpo."
+        elif key.endswith("hip"):
+            text = "Arraste para inclinar a bacia. O ponto central move a pélvis."
+        elif key == "head":
+            text = "Arraste o ponto laranja para inclinar a cabeça."
+        else:
+            text = "Arraste o ponto laranja para inclinar o tronco."
+        self.help.setText(text)
+
+    def toggle_floor(self, show):
+        self.board.show_floor = show
+        self.board.update()
+
+    def ground(self):
+        points = self.board.points
+        x, y, z = points["pelvis"]
+        lifted = self.board.models[self.board.index]["y"] != 0
+        offsets = tuple(self.board.floor_level - h for h in floor3d.soles(points))
+        placed = points
+        if self.board.pin_feet and self.board.linked:
+            if any(abs(d) > 1e-6 for d in offsets):
+                placed = rig3d.plant(points, offsets, self.board.pin_hands)
+        elif abs(min(offsets)) > 1e-6:
+            placed = rig3d.move(points, "pelvis", x, y + min(offsets), z,
+                                pin_hands=self.board.pin_hands if self.board.linked else ())
+        if lifted or placed != points:
+            self.replace(placed)
+            if lifted:
+                self.board.change_position(y=0)
+        self.floor.setChecked(True)
+
+    def restore(self):
+        self.replace(rig3d.restore(self.board.points))
+        self.mode.setCurrentIndex(0)
+
+    def toggle_handles(self, show):
+        self.board.handles = show
+        self.visual.summary("" if show else "Sem pontos")
+        self.update_tip()
+        self.board.update()
+
+    def simplify(self, check):
+        self.board.wire = check
+        self.board.update()
+
+    def choose(self, i):
+        self.board.select(self.joint.itemData(i))
+        self.board.setFocus()
+
+    def load_pose(self, i):
+        if i:
+            pose = rig3d.preset(i - 1)
+            self.replace(pose, floor3d.ground_y(pose))
+            self.presets.setCurrentIndex(0)
+
+    def replace(self, points, level=None):
+        self.record(self.board.points)
+        if level is not None:
+            self.board.floor_level = level
+            self.board.frame = None
+            self.board.table, self.board.pin_hands = None, ()
+            self.sync_supports()
+        self.board.points = copy_points(points)
+        self.point_status()
+        self.board.update()
+        self.board.setFocus()
+
+    def history_buttons(self):
+        self.undo_btn.setEnabled(bool(self.previous))
+        self.redo_btn.setEnabled(bool(self.future))
+
+    def snapshot(self, points):
+        b = self.board
+        return (deepcopy(b.members(points)), b.index, b.frame, b.yaw, b.pitch, b.active)
+
+    def record(self, state):
+        self.push_history(self.snapshot(state))
+
+    def push_history(self, snapshot):
+        self.previous.append(snapshot)
+        del self.previous[:-80]
+        self.future.clear()
+        self.history_buttons()
+
+    def _step(self, origin, target):
+        if origin and self.board.anchor is None and self.board.placing is None:
+            target.append(self.snapshot(self.board.points))
+            models, index, frame, yaw, pitch, key = origin.pop()
+            self.board.load_members(models, index)
+            self.board.frame = frame if (self.board.yaw, self.board.pitch) == (yaw, pitch) else None
+            self.board.select(key)
+            self.sync_models()
+            self.history_buttons()
+            self.board.update()
+            self.board.setFocus()
+
+    def undo(self):
+        self._step(self.previous, self.future)
+
+    def redo(self):
+        self._step(self.future, self.previous)
