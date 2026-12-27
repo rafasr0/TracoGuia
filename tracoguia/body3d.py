@@ -350,6 +350,51 @@ def _foot(prefix, ankle, toe, size=1.):
     return _piece(prefix + "foot", rings, (3,))
 
 
+def foot_mesh(points, side, size=1.):
+    """Quando a canela se recolhe, o calcanhar sobe e o peito do pé apoia."""
+    knee, ankle, toe = (points[side+k] for k in ("knee", "ankle", "foot"))
+    foot = _foot(side, ankle, toe, size)
+    shin = unit(sub(ankle, knee))
+    direction = unit(sub(toe, ankle))
+    # A transição acompanha a canela. Evite mudar o volume ao alternar
+    # o modo do editor, inclinar a câmera ou tocar o chão.
+    clearance = foot["rings"][1][12][1] - foot["rings"][0][12][1]
+    fold = min(1., clearance / 5., direction[1] / .2,
+               (-shin[2] - .58) / .32, (-direction[2] - .36) / .38,
+               (dot(shin, direction) - .38) / .36)
+    if fold <= 0.:
+        return foot
+    dx, _, dz = sub(toe, ankle)
+    horizontal = (dx, 0., dz)
+    width = unit(cross(Y, horizontal), X)
+    # Desloque o contato sob o tornozelo até o peito do pé. Conserve a
+    # altura inferior dos anéis de apoio usada por foot_pads e pela grade.
+    for i, (top_t, bottom_t, top_y, radius) in enumerate(
+            ((-.07, -.06, -12., 11.), (.18, .40, -19., 15.), (.52, .58, 4., 16.))):
+        row = foot["rings"][i]
+        top = offset(offset(ankle, horizontal, top_t), Y, top_y)
+        base = offset(ankle, horizontal, bottom_t)
+        bottom = (base[0], ankle[1]+13. if i == 0 else row[12][1], base[2])
+        for j, (c, s) in enumerate(_CIRCLE):
+            vertex = offset(mix(bottom, top, (1.+s)*.5), width, c*radius*size)
+            row[j] = mix(row[j], vertex, fold)
+    return foot
+
+
+def leg_bottom(points, side, shape, width):
+    """Contato da coxa e da canela com o piso, incluindo o volume do joelho."""
+    a, b, c = (points[side+k] for k in ("hip", "knee", "ankle"))
+    front = _across(points, "hip", sub(points["pelvis"], points["waist"]))[2]
+    return _leg_bottom(side, tuple(a), tuple(b), tuple(c), front, shape, width)
+
+
+@lru_cache(maxsize=256)
+def _leg_bottom(side, a, b, c, front, shape, width):
+    thigh = _limb(side+"thigh", a, b, front, _THIGH, shape, width)
+    shin = _limb(side+"shin", b, c, front, _SHIN, shape, width)
+    return max(pt[1] for part in (thigh, shin) for row in part["rings"] for pt in row)
+
+
 def table_point(table, u, v, height):
     x, _, z, angle = table
     c, s = cos(angle), sin(angle)
@@ -385,9 +430,9 @@ def build(points, parts=None, shape=(0, 0, 0), proportions=()):
                            _limb(prefix + "forearm", b, c, front, _FORE, shape, arm),
                            _hand(prefix, c, tip, ratios.get("hand", 100) / 100)))
         if parts is None or prefix + "leg" in parts:
-            a, b, c, tip = (points[prefix + k] for k in ("hip", "knee", "ankle", "foot"))
+            a, b, c = (points[prefix + k] for k in ("hip", "knee", "ankle"))
             front = sections[7][2]
             pieces.extend((_limb(prefix + "thigh", a, b, front, _THIGH, shape, leg),
                            _limb(prefix + "shin", b, c, front, _SHIN, shape, leg),
-                           _foot(prefix, c, tip, ratios.get("foot", 100) / 100)))
+                           foot_mesh(points, prefix, ratios.get("foot", 100) / 100)))
     return pieces

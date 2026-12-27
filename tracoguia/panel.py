@@ -86,6 +86,7 @@ class StudyDock(DockWidget):
         self.legacy = False
         self._first_study = True
         self._realistic = False
+        self._limit_ankles = False
         self._target = None
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -288,8 +289,10 @@ class StudyDock(DockWidget):
         try:
             if self._realistic:
                 dialog.mode.setCurrentText("Realista")
+            dialog.ankle_check.setChecked(self._limit_ankles)
             if dialog.exec_() == QDialog.Accepted and target == self._target:
                 self._realistic = dialog.board.realistic
+                self._limit_ankles = dialog.board.limit_ankles
                 self._loading = True
                 try:
                     self._load(dialog.board.config())

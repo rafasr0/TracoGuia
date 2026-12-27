@@ -13,8 +13,8 @@ _EPS = 1e-7
 
 def soles(points, measures):
     size = measures.get("foot", 100) / 100
-    return tuple(max(p[1] for row in v._foot(s, points[s+"ankle"], points[s+"foot"], size)["rings"]
-                     for p in row) for s in ("l_", "r_"))
+    return tuple(max(v.foot_pads(points[s+"ankle"], points[s+"foot"], size))
+                 for s in ("l_", "r_"))
 
 
 def _direction(vector):

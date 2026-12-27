@@ -96,6 +96,7 @@ def shot(widget, name):
     assert widget.grab().save(str(Path("local", name + ".png").resolve()))
 
 runpy.run_path("tests/contacts.py")["test"](shot, log)
+runpy.run_path("tests/feet.py")["test"](shot, log)
 runpy.run_path("tests/supports.py")["test"](app, shot, log)
 runpy.run_path("tests/poses.py")["test"](app, shot, log)
 runpy.run_path("tests/library_cases.py")["test"](log)
@@ -657,22 +658,24 @@ def simulate():
         check.click()
     dialog.floor.click()
     dialog.mode.setCurrentText("Realista")
+    dialog.ankle_check.setChecked(True)
     dialog.load_pose(3)
     dialog.view_preset(6)
     dialog.apply_btn.click()
 QTimer.singleShot(100, simulate)
 panel.edit_pose()
 doc.waitForDone()
-assert panel._realistic
+assert panel._realistic and panel._limit_ankles
 reopened_modes = []
 def check_movement():
     dialog = next(d for d in panel.findChildren(PoseEditor) if d.isVisible())
-    reopened_modes.append(dialog.mode.currentText())
+    reopened_modes.append((dialog.mode.currentText(), dialog.board.limit_ankles))
+    dialog.ankle_check.setChecked(False)
     dialog.mode.setCurrentText("Articulado")
     dialog.reject()
 QTimer.singleShot(100, check_movement)
 panel.edit_pose()
-assert reopened_modes == ["Realista"] and panel._realistic
+assert reopened_modes == [("Realista", True)] and panel._realistic and panel._limit_ankles
 log("PASS modo Realista mantido ao reabrir o editor e cancelar uma troca")
 assert before != data(doc, guide)
 assert layers.lookup(doc)[1]["config"]["pitch"] == -50

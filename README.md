@@ -1,14 +1,14 @@
-# Traço Guia 0.14.0
+# Traço Guia 0.15.0
 
 Plugin para construir poses e cenas no Krita. Você monta os manequins, escolhe a perspectiva e desenha à mão em uma camada separada. O painel funciona offline. Versão testada no Krita 5.3.5 com PyQt5 no Windows.
 
-[Baixar o ZIP do plugin](dist/TracoGuia-0.14.0.zip) · [Manual do painel](tracoguia/Manual.html)
+[Baixar o ZIP do plugin](dist/TracoGuia-0.15.0.zip) · [Manual do painel](tracoguia/Manual.html)
 
 ![Pose de chute com o pé esquerdo apoiado no editor 3D](dist/Chute-0.13.png)
 
 ## Instalar
 
-1. Baixe o arquivo **TracoGuia-0.14.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
+1. Baixe o arquivo **TracoGuia-0.15.0.zip** acima. Use o ZIP do plugin, com a pasta `tracoguia` e o arquivo `tracoguia.desktop` na raiz.
 2. No Krita, escolha **Tools → Scripts → Import Python Plugin from File…**. Selecione o ZIP e habilite o plugin. Confira **Settings → Configure Krita → Python Plugin Manager → Traço Guia** e reinicie o Krita.
 3. Abra um desenho e use **Settings → Dockers → Traço Guia** ou **Tools → Scripts → Traço Guia — Abrir painel**.
 
@@ -21,6 +21,18 @@ Abra **Guias → Novo estudo → Editar pose 3D**. O seletor de manequim, a vist
 | **Pose** | Escolher o movimento, arrastar ou fixar uma articulação, apoiar pés e mãos, salvar e aplicar poses. Abra **Ajustes da pose** para profundidade, colisões, espelhamento e reparo. |
 | **Corpo** | Abrir **Meus manequins**, mudar o tipo de corpo e ajustar as proporções por região. |
 | **Cena** | Posicionar, duplicar ou remover uma figura. Em **Câmera e exibição**, ajuste a vista de todas as figuras e esconda os pontos ou o chão. |
+
+### De joelhos
+
+Na aba **Pose**, escolha **Pose inicial → De joelhos**. Use **Escolher vista → Perfil** para ver as canelas. Arraste a cintura para inclinar o tronco. O molde usa as proporções da figura selecionada e mantém a câmera da cena.
+
+![Manequim com os dois joelhos e o peito dos pés apoiados na grade](dist/Joelhos-0.15.png)
+
+Para montar a pose à mão, comece em **Em pé** e escolha o movimento **Realista**.
+
+1. Em **Apoios**, deixe os dois pés fixos. Escolha a vista **Perfil**.
+2. Mova a **pélvis** para baixo e para a frente, na direção do rosto, até os joelhos tocarem a grade.
+3. Clique em **Pés no chão** para recolher os pés. Para levantar, suba a pélvis. Quando aparecer o aviso de pé recolhido, clique novamente em **Pés no chão** e continue a subida.
 
 ### Como montar um chute
 
@@ -51,7 +63,7 @@ Cada pose fica em um JSON na pasta `tracoguia/poses` dos dados do Krita, separad
 
 Na aba **Pose**, escolha o modo em **Movimento**.
 
-- **Realista** limita a flexão e o sentido das dobras de braços e pernas. Também limita os movimentos dos ombros, dos quadris, do tronco, da cabeça, dos pulsos e dos tornozelos. A palma livre acompanha o antebraço quando você move o pulso. Ao levantar o tornozelo, o pé acompanha a canela.
+- **Realista** limita a flexão e o sentido das dobras de braços e pernas. Também limita os movimentos dos ombros, dos quadris, do tronco, da cabeça, dos pulsos e das pontas dos pés. A palma livre acompanha o antebraço quando você move o pulso. Ao levantar o tornozelo, o pé acompanha a canela.
 - **Articulado** mantém os comprimentos e dá mais liberdade para exagerar o gesto. Permite inverter dobras.
 - **Livre (deformar)** permite alterar os comprimentos e posicionar cada ponto separadamente.
 
@@ -64,6 +76,8 @@ O modo Realista usa aproximações para desenho. Atua ao mover os controles e pr
 ### Apoiar os pés no modo Realista
 
 Para recuar a perna, arraste o **tornozelo**. Use a **ponta do pé** para ajustar a direção dos dedos. No agachamento, o limite azul acompanha a dobra do joelho e o giro da bacia. Ao levantar e baixar o tornozelo, o pé acompanha a canela.
+
+O ângulo do tornozelo tem folga ao mover a perna e a pélvis. Para recuperar o limite mais rígido, marque **Pose → Ajustes da pose → Limitar tornozelos**. O painel lembra a opção ao aplicar a pose durante a sessão. O giro direto da **ponta do pé** continua limitado no modo **Realista**, inclusive entre toques da caneta. Se os dois pontos do pé ficarem muito próximos na tela, gire a câmera para enxergá-los de lado.
 
 Com pelo menos um lado marcado em **Fixar pés**, a sola pode deslizar sobre o piso durante o arraste do pé. A proteção contra atravessar o chão continua ativa mesmo se a grade estiver oculta ou se você desligar **Evitar colisões**. Para baixar a figura livremente pela pélvis, desmarque a fixação.
 
@@ -154,8 +168,8 @@ Gordura e musculatura são ajustes visuais de −100 a +100. O zero corresponde 
 
 - A câmera permite um giro completo de 360° e uma inclinação de −85° a +85°. Há seis vistas prontas. Para deixar o editor mais limpo, desmarque **Mostrar pontos**. Os controles nunca aparecem na camada de construção.
 - A perspectiva é calculada com volumes tridimensionais. A camada recebe as linhas da vista escolhida. A pose, a câmera e a escolha de fixar os pés ficam no KRA. Se você mudar de ângulo depois de desenhar, os seus traços permanecem no mesmo lugar.
-- O editor oferece cinco poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
-- **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras próximas aos pés. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. Com os pés soltos, o piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
+- O editor oferece seis poses iniciais e 21 pontos, incluindo a cabeça, o pescoço, o tronco, os ombros, os cotovelos, os pulsos, as mãos, o quadril, os joelhos, os tornozelos e os pés. Não há controle individual dos dedos.
+- **Mostrar chão** exibe no editor um piso cinza translúcido, com grade e sombras de contato nos pés e nos joelhos. Cada pose inicial define o nível de apoio. O chão continua na mesma altura ao mover o corpo. Com a fixação desligada, **Pés no chão** move a figura inteira até apoiar o pé mais baixo, dentro do espaço disponível. Com os pés soltos, o piso serve de referência e permite poses no ar ou abaixo dele. Para incluir a grade no desenho, ative **Traços-guia → Chão em perspectiva**. A opção começa desligada na camada de construção.
 - Os dois lados de **Fixar pés** começam marcados em **Articulado**. O centro da pélvis move o tronco e os dois controles laterais inclinam a bacia. O joelho de cada lado marcado se ajusta dentro do alcance da perna. Os tornozelos e pontas dos pés marcados conservam a posição, mesmo com o piso oculto. Um pé levantado continua no ar. Use **Pés no chão** para apoiar as duas solas no piso. Solte as mãos e os pés para deslocar o manequim inteiro pela pélvis ou montar um salto. Você sempre pode mover os controles dos pés diretamente.
 - Em **Articulado**, o comprimento dos segmentos é preservado. Girar o pescoço ou um ombro inclina o conjunto superior sobre o tórax. Os quadris giram juntos em torno da pélvis. A flexão da coluna, do pescoço e a torção do tronco têm limites.
 - Em **Articulado**, o pulso e o tornozelo dobram os dois segmentos do membro. O cotovelo e o joelho giram os segmentos a partir do ombro ou do quadril. A ponta da mão gira a partir do pulso. A ponta do pé gira a partir do tornozelo. A câmera mantém o enquadramento ao agachar enquanto a figura couber na tela. **Inverter dobra** inverte o cotovelo ou o joelho quando o membro está dobrado.
@@ -172,4 +186,4 @@ Com Python 3.12, execute `python -B -m unittest discover -s tests` e `python bui
 
 Para os testes de integração no Windows, crie a pasta `local` na raiz do projeto e defina `TRACOGUIA_TEST` com o caminho absoluto da raiz. Coloque `tests/tracoguia_prova.py` em `%APPDATA%\kritarunner\pykrita` e execute `kritarunner.com -s tracoguia_prova -f run` a partir dessa pasta com o Krita no PATH. Confira `local/runner.log`. O teste usa o perfil do KritaRunner e gera arquivos em `local`. Reserve essa pasta para os testes. Os exemplos das versões 0.1 e 0.2 são opcionais.
 
-Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--chute` para criar `dist/Chute.kra` com o pé esquerdo apoiado, `--poses` para o aceno em três corpos, `--cruzados` para os braços cruzados, `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.
+Após os testes, execute `python -B tests/starter.py --3d` na raiz para criar `dist/Cena 3D.kra` com quatro manequins editáveis. Use `--joelhos` para criar `dist/De joelhos.kra` com os dois joelhos apoiados, `--chute` para criar `dist/Chute.kra` com o pé esquerdo apoiado, `--poses` para o aceno em três corpos, `--cruzados` para os braços cruzados, `--cotovelo` para a pose com cotovelo fixo, `--proporcoes` para o estudo de três figuras, `--corpos` para o estudo de silhuetas, `--cena` para o exercício em cinco etapas com guias 2D, `--mesa` para o apoio das mãos ou `--agachamento` para o estudo de pernas. O script preserva modelos já existentes. Os arquivos de desenho e as referências locais ficam fora do repositório.

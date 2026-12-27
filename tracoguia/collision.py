@@ -196,8 +196,9 @@ def _worse(previous, now):
 
 
 class Guard:
-    def __init__(self, models, index, *, enabled=True, realistic=False):
+    def __init__(self, models, index, *, enabled=True, realistic=False, limit_ankles=True):
         self.enabled, self.realistic = enabled, realistic
+        self.limit_ankles = limit_ankles
         self.model = models[index]
         self.transform = Transform(self.model)
         self.foot_size = self.model.get("proportions", {}).get("foot", 100) / 100
@@ -358,9 +359,17 @@ class Guard:
                 break
         return None
 
-    def move(self, original, key, start, target, *, pins=(), pin_feet=False, pin_hands=()):
+    def move(self, original, key, start, target, *, pins=(), pin_feet=False, pin_hands=(),
+             toe_limit=None):
         floor = self.transform.local_floor
         supports = rig3d.foot_sides(pin_feet)
+        width = self.model.get("proportions", {}).get("leg_width", 100) / 100
+        if (self.realistic and key.endswith("_knee") and key[:2] in supports
+                and anatomy.kneeling(original, key[:2], floor)):
+            # Com o joelho e o pé apoiados, gire a dobra no eixo da perna.
+            pins = (*pins, *rig3d._MEMBERS[key][2:])
+        tilt = self.realistic and key in rig3d._HIPS and any(
+            anatomy.kneeling(original, side, floor) for side in supports)
         lower = (len(supports) == 1
                  and (key in ("pelvis", "l_hip", "r_hip") or (key == "chest" and pin_hands)))
         slide = self.realistic and pin_feet and key not in pins and key.endswith(("_ankle", "_foot"))
@@ -372,6 +381,15 @@ class Guard:
             if slide:
                 pos = goal if pos == target else anatomy.floor_target(original, key, pos, floor, self.foot_size)
             q = locks.move(original, key, *pos, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
+            if tilt:
+                # Inclinar a bacia com os dois joelhos no piso afundaria um
+                # deles. Eleve o tronco só até caber, respeitando as travas.
+                for _ in range(4):
+                    depth = max(anatomy.knee_floor(q, floor, self.transform.shape, width).values(), default=0.)
+                    if not depth:
+                        break
+                    lifted = v.offset(q["pelvis"], v.Y, -1.05 * depth - .01)
+                    q = locks.move(q, "pelvis", *lifted, pins=pins, pin_feet=pin_feet, pin_hands=pin_hands)
             if lower:
                 q = anatomy.slide_free_leg(q, supports[0], floor, self.foot_size, pins, original)
             return q
@@ -384,20 +402,31 @@ class Guard:
                 and rig3d._MEMBERS[key][-1] not in pins):
             def follow(q):
                 return anatomy.follow_tip(original, q, key, floor, self.foot_size, pin_feet)
-        q, reached, hit = self._limit(self.model["points"], start, target, solve, wrist, follow, pin_feet)
+        # A ponta tem seu próprio limite. Soltar o tornozelo só evita que
+        # seu ângulo trave os movimentos da perna e da bacia.
+        ankles = self.limit_ankles or key.endswith("_foot")
+
+        def limits(q):
+            issues = anatomy.excess(q, floor, self.foot_size, pin_feet, limit_ankles=ankles)
+            if toe_limit:
+                over = toe_limit(q)
+                if over > 1.e-6:
+                    issues[anatomy.Limit(key[:2]+"ankle", "projeção")] = over
+            if pin_feet:
+                issues.update(anatomy.knee_floor(q, floor, self.transform.shape, width))
+            return issues
+
+        q, reached, hit = self._limit(self.model["points"], start, target, solve, limits, wrist, follow)
         if not hit and goal != target:
             hit = anatomy.Limit(key[:2] + "ankle", "piso")
         return q, reached, hit
 
-    def _limit(self, points, start, target, solve, wrist=None, follow=None, pin_feet=False):
+    def _limit(self, points, start, target, solve, limits, wrist, follow):
         """Segue a trajetória da caneta e refina o primeiro contato.
 
         A distância entre as articulações é verificada depois da cinemática
         inversa. Um pequeno movimento do pulso pode mover muito o cotovelo.
         """
-        def limits(q):
-            return anatomy.excess(q, self.transform.local_floor, self.foot_size, pin_feet)
-
         def evaluate(q):
             if follow:
                 q = follow(q)

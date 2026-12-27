@@ -235,30 +235,34 @@ def test(shot, log):
     editor.ensurePolished()
     editor.grab()
     b = editor.board
-    for i in range(len(rig3d.PRESETS)):
-        editor.load_pose(i + 1)
-        editor.set_camera((-36, 24, 54, -65, 17)[i], 14)
-        base = deepcopy(b.points)
-        for key in rig3d.LABELS:
-            for dx, dy in ((-12, -8), (16, 9), (4, -16), (-8, 15)):
-                start = b.dot(key)
-                end = start + QPointF(dx, dy)
-                tablet(b, QEvent.TabletPress, start)
-                assert b.active == key, (i, key, b.active)
-                tablet(b, QEvent.TabletMove, end)
-                tablet(b, QEvent.TabletRelease, end)
-                q = b.points
-                assert rig3d.valid(q) and not anatomy.excess(q), (i, key)
-                assert max(floor3d.soles(q)) <= b.floor_level + 1.e-5, (i, key)
-                if q != base:
-                    editor.undo()
-                    assert b.points == base and b.realistic, (i, key)
-                    editor.redo()
-                    assert b.points == q and b.realistic
-                    editor.undo()
-                    if dist(base[key], q[key]) > .5:
-                        break
-            else:
-                raise AssertionError(("Controle imóvel", i, key))
+    assert not b.limit_ankles
+    for strict in (True, False):
+        editor.ankle_check.setChecked(strict)
+        assert b.limit_ankles == strict
+        for i in range(editor.presets.count() - 1):
+            editor.load_pose(i + 1)
+            editor.set_camera((-36, 24, 54, -65, 17, -58)[i], 14)
+            base = deepcopy(b.points)
+            for key in rig3d.LABELS:
+                for dx, dy in ((-12, -8), (16, 9), (4, -16), (-8, 15)):
+                    start = b.dot(key)
+                    end = start + QPointF(dx, dy)
+                    tablet(b, QEvent.TabletPress, start)
+                    assert b.active == key, (i, key, b.active)
+                    tablet(b, QEvent.TabletMove, end)
+                    tablet(b, QEvent.TabletRelease, end)
+                    q = b.points
+                    assert rig3d.valid(q) and not anatomy.excess(q, limit_ankles=strict), (i, key, strict)
+                    assert max(floor3d.soles(q)) <= b.floor_level + 1.e-5, (i, key)
+                    if q != base:
+                        editor.undo()
+                        assert b.points == base and b.realistic, (i, key)
+                        editor.redo()
+                        assert b.points == q and b.realistic
+                        editor.undo()
+                        if dist(base[key], q[key]) > .5:
+                            break
+                else:
+                    raise AssertionError(("Controle imóvel", i, key))
     editor.reject()
-    log("PASS modo Realista com caneta nos 21 pontos, 5 poses, câmera girada, desfazer e refazer")
+    log("PASS modo Realista com caneta nos 21 pontos, 6 poses, com e sem limite de tornozelo, desfazer e refazer")

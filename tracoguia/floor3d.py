@@ -13,7 +13,7 @@ _STEP = 80
 
 def _feet(points, size=1.):
     for side in ("l_", "r_"):
-        yield body3d._foot(side, points[side + "ankle"], points[side + "foot"], size)["rings"]
+        yield body3d.foot_mesh(points, side, size)["rings"]
 
 
 def soles(points, size=1.):
@@ -23,6 +23,15 @@ def soles(points, size=1.):
 def ground_y(points, size=1.):
     """Conserve esta altura durante o arraste. No modelo, Y cresce para baixo."""
     return max(soles(points, size))
+
+
+def knee_shadows(points, level, shape=(0, 0, 0), width=1.):
+    for side in ("l_", "r_"):
+        x, y, z = points[side+"knee"]
+        if abs(level - y) < 75.:
+            bottom = body3d.leg_bottom(points, side, shape, width)
+            if abs(level - bottom) < 36.:
+                yield (x, bottom, z), width
 
 
 def _plane(camera, level):
@@ -92,10 +101,11 @@ def _grid(p, plane, fade, radius):
 
 def draw(painter, points, camera, level):
     """Desenha antes da figura, sem deslocar o chão quando ela se move."""
-    draw_common(painter, camera, level, ((rings, 1.) for rings in _feet(points)))
+    draw_common(painter, camera, level, ((rings, 1.) for rings in _feet(points)),
+                knees=knee_shadows(points, level))
 
 
-def draw_common(painter, camera, level, feet, radius=_RADIUS):
+def draw_common(painter, camera, level, feet, radius=_RADIUS, knees=()):
     plane = _plane(camera, level)
     if plane is None:
         return
@@ -108,6 +118,10 @@ def draw_common(painter, camera, level, feet, radius=_RADIUS):
         _soft(painter, 300, 0, radius, radius, 119, 39)
         for foot, scale in feet:
             _contact(painter, foot, level, scale)
+        for (x, y, z), scale in knees:
+            shade = max(0., 1. - abs(level - y) / (36. * scale))
+            _soft(painter, x, z, 57 * scale, 51 * scale, 45, 72 * shade)
+            _soft(painter, x, z, 34 * scale, 29 * scale, 36, 62 * shade)
     finally:
         painter.restore()
 

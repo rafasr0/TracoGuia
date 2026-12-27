@@ -1,6 +1,6 @@
 """Editor modal de pose. Apenas 'Aplicar pose' confirma as alterações na guia."""
 from copy import deepcopy
-from math import dist
+from math import cos, dist, hypot, radians
 from time import monotonic
 
 from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -63,6 +63,8 @@ class Board(QWidget):
         self._pen_click = None
         self.linked = self.protect = True
         self.realistic = False
+        self.limit_ankles = False
+        self._foot_axes = {}
         self.contact = self.contact_point = self._path = None
         self.wire = False
         self.handles = True
@@ -117,6 +119,7 @@ class Board(QWidget):
             self.update()
 
     def load_members(self, models, index):
+        self._foot_axes.clear()
         self._path = None
         self.set_contact()
         self.models, self.index = models, index
@@ -323,17 +326,66 @@ class Board(QWidget):
         self.anchor = (at, copy_points(self.points), self.camera())
         self.setCursor(Qt.ClosedHandCursor)
 
+    def _toe_limit(self, original, target):
+        """Mantenha um arco visível mesmo com a câmera alinhada ao pé."""
+        key, camera = self.active, self.camera()
+        ankle = key[:2] + "ankle"
+        ax, ay, _ = camera.project(original[ankle])
+
+        def vector(point):
+            x, y, _ = camera.project(point)
+            return x-ax, y-ay
+
+        # Levantar e encostar a caneta de novo não deve acumular voltas.
+        # A direção de referência só vale para esta perna e esta vista.
+        model = self.models[self.index]
+        view = (self.index, self.yaw, self.pitch, original[ankle], original[key[:2]+"knee"],
+                model["x"], model["y"], model["z"], model["turn"], model.get("scale"))
+        if key not in self._foot_axes or self._foot_axes[key][0] != view:
+            axis = vector(original[key])
+            if hypot(*axis) < 1.e-6:
+                axis = vector(target)
+            self._foot_axes[key] = view, axis
+        ux, uy = self._foot_axes[key][1]
+        length = max(hypot(ux, uy), 1.e-6)
+        ux, uy = ux / length, uy / length
+        lx, ly = vector(self.points[key])
+        step = cos(radians(30)) * hypot(lx, ly)
+        arc = cos(radians(74))
+        margin = min(6., .18 * length)
+        if self.anchor:
+            # Deslize ao longo do limite em vez de atravessar o centro da
+            # articulação, onde deslocamentos mínimos invertem o ângulo.
+            x, y, z = camera.project(target)
+            sx, sy = vector(original[key])
+            advance = min(.32 * length, sx*ux + sy*uy) - (x - ax)*ux - (y - ay)*uy
+            if advance > 0.:
+                target = camera.unproject(x + advance*ux, y + advance*uy, z)
+
+        def limit(points):
+            # Verifique a projeção DEPOIS da rotação 3D e do contato com
+            # a grade. Apenas limitar o cursor ainda deixa a ponta saltar.
+            x, y = vector(points[key])
+            radius = hypot(x, y)
+            return max(max(margin, arc * radius) - (x*ux + y*uy),
+                       step * radius - (x*lx + y*ly))
+
+        return target, limit
+
     def solve(self, original, target):
         if self.linked and (self.protect or self.realistic or len(self.pin_feet) == 1):
             guard = collision.Guard(self.members(), self.index, enabled=self.protect,
-                                    realistic=self.realistic)
+                                    realistic=self.realistic, limit_ankles=self.limit_ankles)
             # A caneta pode contornar um obstáculo no mesmo gesto. A cinemática
             # conserva a pose inicial como referência para não acumular erro.
             start = (self._path[1] if self._path and self._path[0] is original
                      else original[self.active])
+            toe_limit = None
+            if self.realistic and self.active.endswith("_foot"):
+                target, toe_limit = self._toe_limit(original, target)
             result, reached, hit = guard.move(original, self.active, start, target,
                                               pins=self.pins, pin_feet=self.pin_feet,
-                                              pin_hands=self.pin_hands)
+                                              pin_hands=self.pin_hands, toe_limit=toe_limit)
             self._path = (original, reached)
             self.set_contact(hit, guard.touch(result, hit) if hit else None)
         else:
@@ -371,13 +423,15 @@ class Board(QWidget):
             return
         start, original, camera = self.anchor
         delta = (at - start) / self.transform()[0]
-        if delta.manhattanLength() < .5:
+        at_start = delta.manhattanLength() < .5
+        moving_toe = self.realistic and self.active.endswith("_foot") and self.points != original
+        if at_start and not moving_toe:
             self.points = original
             self._path = None
             self.set_contact()
         else:
             x, y, z = camera.project(original[self.active])
-            target = camera.unproject(x + delta.x(), y + delta.y(), z)
+            target = original[self.active] if at_start else camera.unproject(x + delta.x(), y + delta.y(), z)
             self.points = self.solve(original, target)
         self.moved.emit()
         self.update()
@@ -547,6 +601,7 @@ class PoseEditor(QDialog):
         self.presets = menu("Pose inicial")
         self.presets.addItem("Pose inicial…")
         self.presets.addItems(rig.PRESETS)
+        self.presets.addItem("De joelhos", "kneel")
         self.presets.activated[int].connect(self.load_pose)
         poses = QHBoxLayout()
         poses.addWidget(self.presets, 1)
@@ -692,6 +747,12 @@ class PoseEditor(QDialog):
             "Desmarque para permitir sobreposições.")
         self.collision_check.toggled.connect(self.collision_changed)
         fine.addWidget(self.collision_check)
+        self.ankle_check = QCheckBox("Limitar tornozelos")
+        self.ankle_check.setToolTip(
+            "Limita o ângulo do tornozelo ao mover a perna ou a bacia. "
+            "O giro da ponta do pé continua limitado mesmo com a opção desligada.")
+        self.ankle_check.toggled.connect(self.ankle_changed)
+        fine.addWidget(self.ankle_check)
         self.z, self.z_label = control(fine, 500, "Profundidade")
         self.z.setToolTip("Valores positivos levam o ponto para a frente do corpo.")
         self.depth_start = None
@@ -1125,7 +1186,8 @@ class PoseEditor(QDialog):
         b = self.board
         new = rig3d.flip(b.points, b.active)
         if b.realistic:
-            before, now = anatomy.excess(b.points), anatomy.excess(new)
+            before = anatomy.excess(b.points, limit_ankles=b.limit_ankles)
+            now = anatomy.excess(new, limit_ankles=b.limit_ankles)
             if not before or any(d > before.get(k, 0.) + 1e-7 for k, d in now.items()):
                 self.help.setText("O modo Realista mantém o sentido natural da dobra.")
                 return
@@ -1144,9 +1206,17 @@ class PoseEditor(QDialog):
         self.board.set_contact()
         self.update_tip()
 
+    def ankle_changed(self, enabled):
+        self.board.limit_ankles = enabled
+        self.board._path = None
+        self.board.set_contact()
+        self.update_tip()
+
     def mode_changed(self, index):
+        self.board._foot_axes.clear()
         self.board.linked = index != 1
         self.board.realistic = index == 2
+        self.ankle_check.setVisible(self.board.realistic)
         self.flip.setText("Corrigir dobra" if self.board.realistic else "Inverter dobra")
         self.point_status()
         self.collision_check.setEnabled(self.board.linked)
@@ -1231,8 +1301,12 @@ class PoseEditor(QDialog):
 
     def update_tip(self):
         key = self.board.active
+        b = self.board
         if isinstance(self.board.contact, anatomy.Limit):
             text = anatomy.hint(self.board.contact)
+            if (key.endswith("_foot") and anatomy.kneeling(b.points, key[:2], b.floor_level)
+                    and b.points[key][2] > b.points[key[:2]+"ankle"][2]):
+                text = "Joelho dobrado. Clique em Pés no chão para recolher os dedos sem torcer o pé."
         elif self.board.contact:
             a, peer, b = self.board.contact
             if peer is not None:
@@ -1264,6 +1338,14 @@ class PoseEditor(QDialog):
         elif len(self.board.pin_feet) == 1 and key.endswith(("pelvis", "_ankle", "_hip", "_foot", "_knee")):
             fixed, free = ("esquerdo", "direito") if "l_" in self.board.pin_feet else ("direito", "esquerdo")
             text = "Pé %s fixo ao mover a bacia. Para chutar, arraste o tornozelo %s." % (fixed, free)
+        elif key in ("pelvis", "l_foot", "r_foot") and all(
+                anatomy.kneeling(b.points, s, b.floor_level) for s in ("l_", "r_")):
+            if all(b.points[s+"foot"][2] < b.points[s+"ankle"][2] for s in ("l_", "r_")):
+                text = "De joelhos. Mova a cintura para inclinar o tronco. Gire a câmera para ver as canelas de lado."
+            elif b.realistic:
+                text = "Os joelhos estão perto do chão. Clique em Pés no chão para recolher os pés."
+            else:
+                text = "Para recolher os pés, escolha Realista e clique em Pés no chão."
         elif key == "pelvis":
             text = ("Puxe o ponto laranja para baixo para agachar. Toque em outro ponto para movê-lo."
                     if self.board.pin_feet else "Arraste o ponto laranja para mover o corpo inteiro.")
@@ -1279,6 +1361,8 @@ class PoseEditor(QDialog):
                         "Dobre a perna pelo tornozelo. O anel azul indica o limite do movimento.")
             else:
                 text = "Arraste para girar o membro. Para inverter a dobra, abra Ajustes da pose."
+        elif key.endswith("foot") and self.board.realistic:
+            text = "A ponta gira o pé. Para dobrar a perna, mova o tornozelo. Para ajoelhar, escolha Pose inicial → De joelhos."
         elif key.endswith(("hand", "foot")):
             text = "Arraste a ponta para mudar a direção. Ajuste a profundidade em Ajustes da pose."
         elif key.endswith("hip"):
@@ -1357,9 +1441,22 @@ class PoseEditor(QDialog):
 
     def load_pose(self, i):
         if i:
-            pose = self._fit_preset(rig3d.preset(i - 1))
+            kneeling = self.presets.itemData(i) == "kneel"
+            pose = self._fit_preset(rig3d.preset(0 if kneeling else i - 1))
             if pose is not None:
-                self.replace(pose, floor3d.ground_y(pose, self.foot_size()))
+                if kneeling:
+                    model = self.board.models[self.board.index]
+                    shape = tuple(model.get(k, 0) for k in ("base", "fat", "muscle"))
+                    pose = grounding.kneel(pose, shape, model.get("proportions", {}))
+                if self.replace(pose, floor3d.ground_y(pose, self.foot_size())) and kneeling:
+                    b = self.board
+                    b.select("pelvis")
+                    if b.protect:
+                        guard = collision.Guard(b.members(), b.index)
+                        contacts = guard.contacts(b.points)
+                        if contacts:
+                            hit = max(contacts, key=contacts.get)
+                            b.set_contact(hit, guard.touch(b.points, hit))
             self.presets.setCurrentIndex(0)
 
     def replace(self, points, level=None):
@@ -1373,6 +1470,7 @@ class PoseEditor(QDialog):
             self.board.table, self.board.pin_hands = None, ()
             self.sync_supports()
         self.board.points = copy_points(points)
+        self.board._foot_axes.clear()
         self.board.set_contact()
         self.point_status()
         self.board.update()

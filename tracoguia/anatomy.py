@@ -86,7 +86,33 @@ def slide_free_leg(q, support, floor, size, pins, previous=None):
     return rig3d.move(q, ankle, *v.offset(q[ankle], v.Y, -excess_y))
 
 
-def excess(p, floor=None, size=1., support=False):
+def kneeling(p, side, floor=None):
+    """Canela recolhida atrás do joelho, quase paralela ao chão."""
+    knee = p[side+"knee"]
+    if floor is not None and abs(floor - knee[1]) > 75.:
+        return False
+    shin = v.unit(v.sub(p[side+"ankle"], knee))
+    right = v.sub(p["r_hip"], p["l_hip"])
+    forward = v.unit(v.cross(right, v.Y), v.Z)
+    thigh = v.unit(v.sub(knee, p[side+"hip"]))
+    # Em canelas curtas e finas o calcanhar apoiado fica acima do joelho.
+    return (-.34 < shin[1] < .26 and v.dot(shin, forward) < -.76
+            and thigh[1] > .35 and v.dot(thigh, shin) < .5)
+
+
+def knee_floor(p, floor, shape, width):
+    """Perto do piso teste a superfície da perna, inclusive com outras medidas."""
+    issues = {}
+    for side in ("l_", "r_"):
+        knee = side + "knee"
+        if floor - p[knee][1] < 90.:
+            depth = v.leg_bottom(p, side, shape, width) - floor
+            if depth > 1.e-5:
+                issues[Limit(knee, "piso")] = depth
+    return issues
+
+
+def excess(p, floor=None, size=1., support=False, *, limit_ankles=True):
     """Retorne apenas excessos, separados por ponto e tipo de movimento.
 
     Uma pose importada fora dos limites pode voltar aos poucos. Só o aumento
@@ -144,6 +170,16 @@ def excess(p, floor=None, size=1., support=False):
             lateral = rig3d._spin(right, down, side * opening)
             preferred = v.cross(u, lateral)
             cone = 74 + 9*max(0., outer)
+            if floor is not None:
+                height = floor - max(v.foot_pads(p[end], p[tip], size))
+                if support:
+                    check(end, "piso", -height, 0.)
+                    # Ao levantar de uma pose ajoelhada, a ponta apoiada
+                    # atrás não pode continuar invertida com a canela de pé.
+                    if not limit_ankles and height < 5. and w[1] > .5:
+                        facing = v.unit(v.cross(right, v.Y), v.Z)
+                        check(end, "apoio", -v.dot(e, facing), 0.)
+        if not arm and limit_ankles:
             angle = _angle(w, e)
             check(end, "flexão", angle, 121)
             check(end, "extensão", 180 - angle, 166)
@@ -160,16 +196,18 @@ def excess(p, floor=None, size=1., support=False):
             # Numa passada, compare o rumo dos dedos com a frente da
             # bacia. Quando o pé aponta para baixo, a projeção perde valor.
             facing = v.unit(v.cross(right, v.Y), v.Z)
+            folded = kneeling(p, root[:2], floor)
+            if folded:
+                facing = v.mul(facing, -1.)
             heading = v.unit((e[0], 0., e[2]), facing)
             yaw = _angle(heading, facing)
             over = yaw - (84. + 360.*max(0., abs(e[1]) - .6))
             if floor is not None:
-                height = floor - max(v.foot_pads(p[end], p[tip], size))
-                if support:
-                    check(end, "piso", -height, 0.)
                 # Em apoio, alinhe os dedos também ao plano de dobra do
                 # joelho. Essa referência desaparece na extensão completa.
                 pole = v.cross(v.Y, v.cross(u, w))
+                if folded:
+                    pole = v.mul(pole, -1.)
                 turn = _angle(heading, v.unit(pole, facing))
                 allowance = max(42., 180. - 245.*v.length(pole))
                 # Na ponta do pé, não use o rumo de uma projeção quase nula.
@@ -210,7 +248,13 @@ def follow_tip(original, points, end, floor, size=1., support=False):
 def hint(limit):
     key = limit.joint
     name = rig3d.LABELS[key]
+    if limit.reason == "projeção":
+        return "Limite do giro na tela. Para ver o pé de lado, gire a câmera. Para ajoelhar, escolha Pose inicial → De joelhos."
+    if limit.reason == "apoio":
+        return "Pé recolhido. Use Pés no chão para alinhar os dedos antes de levantar mais a bacia."
     if limit.reason == "piso":
+        if key.endswith("knee"):
+            return name + " no chão. Use Pés no chão para recolher os pés."
         return name + " no chão. Levante o tornozelo para apontar o pé para baixo."
     if key.endswith("ankle") and limit.reason in ("giro", "alinhamento", "direção"):
         return name + " no limite do giro. Para recuar a perna, arraste o tornozelo."

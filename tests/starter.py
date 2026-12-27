@@ -5,6 +5,7 @@ from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
 examples = {
+    "--joelhos": "De joelhos.kra",
     "--chute": "Chute.kra",
     "--cruzados": "Braços cruzados.kra", "--poses": "Poses compartilhadas.kra",
     "--cotovelo": "Cotovelo fixo.kra", "--proporcoes": "Proporções.kra",
